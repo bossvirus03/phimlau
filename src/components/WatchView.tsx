@@ -21,9 +21,12 @@ import {
   getAllProviders,
   getProviderById,
   searchAcrossProviders,
+  searchMovies,
 } from '../services/apiEngine'
 import { buildExternalServers } from '../services/embedSources'
 import { getServerLoadTime } from '../services/fastSwitch'
+import { updatePageMeta } from '../services/seo'
+import { extractMatchingParts, groupMovieList, parseSeriesTitle } from '../services/seriesGrouper'
 import {
   getMovieProgress,
   isFavoriteMovie,
@@ -31,7 +34,7 @@ import {
   saveWatchProgress,
   toggleFavoriteMovie,
 } from '../services/storage'
-import type { EpisodeServer, MovieDetail, MovieSummary } from '../types/movie'
+import type { EpisodeServer, MovieDetail, MoviePartRef, MovieSummary } from '../types/movie'
 import { VideoPlayer } from './VideoPlayer'
 
 interface WatchViewProps {
@@ -77,6 +80,8 @@ export default function WatchView({
   const [copiedLink, setCopiedLink] = useState(false)
   const [relatedMovies, setRelatedMovies] = useState<MovieSummary[]>([])
   const [personAvatars, setPersonAvatars] = useState<Record<string, string>>({})
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({})
+  const [seriesParts, setSeriesParts] = useState<MoviePartRef[]>([])
 
   const [altLoading, setAltLoading] = useState(false)
   const [altResults, setAltResults] = useState<MovieSummary[] | null>(null)
@@ -94,8 +99,26 @@ export default function WatchView({
     setSwitchBanner(null)
     setRelatedMovies([])
     setPersonAvatars({})
+    setBrokenAvatars({})
+    setSeriesParts([])
 
-    fetchMovieDetail(provider, slug)
+    const loadDetailWithFallback = async () => {
+      try {
+        return await fetchMovieDetail(provider, slug)
+      } catch (primaryErr) {
+        const others = getAllProviders().filter((p) => p.id !== provider.id)
+        for (const altProvider of others) {
+          try {
+            return await fetchMovieDetail(altProvider, slug)
+          } catch {
+            // Try next provider
+          }
+        }
+        throw primaryErr
+      }
+    }
+
+    loadDetailWithFallback()
       .then((detail) => {
         if (cancelled) return
         setMovie(detail)
@@ -141,7 +164,36 @@ export default function WatchView({
           fetchMovieList(provider, 'moi-cap-nhat', 1, firstCat)
             .then((res) => {
               if (!cancelled) {
-                setRelatedMovies(res.items.filter((m) => m.slug !== detail.slug).slice(0, 8))
+                const grouped = groupMovieList(res.items)
+                const curBaseKey = parseSeriesTitle(detail.name).baseKey
+                setRelatedMovies(
+                  grouped
+                    .filter((m) => m.slug !== detail.slug && parseSeriesTitle(m.name).baseKey !== curBaseKey)
+                    .slice(0, 8),
+                )
+              }
+            })
+            .catch(() => {})
+        }
+
+        // Auto-discover all parts / seasons of this movie (Phần 1, Phần 2, ...)
+        const parsedTitle = parseSeriesTitle(detail.name)
+        if (parsedTitle.baseTitle.length >= 2) {
+          searchMovies(provider, parsedTitle.baseTitle, 1)
+            .then((res) => {
+              if (!cancelled) {
+                const parts = extractMatchingParts(
+                  {
+                    slug: detail.slug,
+                    providerId: detail.providerId,
+                    name: detail.name,
+                    year: detail.year,
+                  },
+                  res.items,
+                )
+                if (parts.length > 1) {
+                  setSeriesParts(parts)
+                }
               }
             })
             .catch(() => {})
@@ -162,11 +214,15 @@ export default function WatchView({
 
   useEffect(() => {
     if (!movie) return
-    const prev = document.title
-    document.title = `${movie.name} — PHIMLAU`
-    return () => {
-      document.title = prev
-    }
+    const desc =
+      movie.content?.slice(0, 160) ||
+      `Xem phim ${movie.name}${movie.year ? ` (${movie.year})` : ''} ${movie.quality} ${movie.lang} tốc độ cao trên Omni Movive.`
+    updatePageMeta({
+      title: `${movie.name}${movie.year ? ` (${movie.year})` : ''}`,
+      description: desc,
+      image: movie.thumbUrl || movie.posterUrl,
+      type: movie.type === 'series' ? 'video.tv_show' : 'video.movie',
+    })
   }, [movie])
 
   const allServers = useMemo<EpisodeServer[]>(() => {
@@ -335,7 +391,7 @@ export default function WatchView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-2.5 text-sm font-bold text-[#0b0c10] transition hover:bg-amber-300"
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-2.5 text-sm font-extrabold text-[#06140f] transition hover:bg-emerald-300"
         >
           <ArrowLeft className="h-4 w-4" />
           Quay lại trang chủ
@@ -391,7 +447,7 @@ export default function WatchView({
                     {movie.name}
                   </h1>
                   {currentEpisode && currentEpisode.name !== 'Full' && (
-                    <span className="shrink-0 rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                    <span className="shrink-0 rounded-md bg-emerald-400/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
                       {currentEpisode.name}
                     </span>
                   )}
@@ -407,9 +463,9 @@ export default function WatchView({
               <button
                 type="button"
                 onClick={handleToggleFavorite}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
                   savedFavorite
-                    ? 'bg-amber-400 text-[#0b0c10]'
+                    ? 'bg-emerald-400 text-[#06140f]'
                     : 'bg-white/[0.07] text-zinc-200 hover:bg-white/15'
                 }`}
               >
@@ -437,9 +493,9 @@ export default function WatchView({
               <button
                 type="button"
                 onClick={() => setLightsOut((v) => !v)}
-                className={`relative z-40 inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition ${
+                className={`relative z-40 inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
                   lightsOut
-                    ? 'bg-amber-400 text-[#0b0c10]'
+                    ? 'bg-emerald-400 text-[#06140f]'
                     : 'bg-white/[0.07] text-zinc-200 hover:bg-white/15'
                 }`}
               >
@@ -450,7 +506,7 @@ export default function WatchView({
           </div>
 
           {switchBanner && (
-            <div className="flex items-center justify-between rounded-xl bg-amber-400/15 px-4 py-2 text-xs font-medium text-amber-200">
+            <div className="flex items-center justify-between rounded-xl bg-emerald-400/15 px-4 py-2 text-xs font-semibold text-emerald-200">
               <span>⚡ {switchBanner}</span>
               <button
                 type="button"
@@ -488,7 +544,7 @@ export default function WatchView({
                 <button
                   type="button"
                   onClick={handleFindAlternatives}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-[#0b0c10]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-extrabold text-[#06140f]"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   Tìm trên nguồn khác
@@ -508,7 +564,7 @@ export default function WatchView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-semibold text-zinc-400">
-                  <Server className="h-3.5 w-3.5 text-amber-400" />
+                  <Server className="h-3.5 w-3.5 text-emerald-400" />
                   Server:
                 </span>
                 {allServers.map((srv, idx) => {
@@ -523,9 +579,9 @@ export default function WatchView({
                         const matching = srv.items.find((ep) => ep.slug === episodeSlug)
                         if (!matching && srv.items[0]) setEpisodeSlug(srv.items[0].slug)
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         active
-                          ? 'bg-amber-400 text-[#0b0c10]'
+                          ? 'bg-emerald-400 text-[#06140f]'
                           : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
                       }`}
                     >
@@ -546,7 +602,7 @@ export default function WatchView({
                 {altLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
                 )}
                 Kho khác
               </button>
@@ -568,7 +624,7 @@ export default function WatchView({
                       className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.05] px-3 py-2 text-left text-xs text-white transition hover:bg-white/12"
                     >
                       <span className="truncate font-medium">{alt.name}</span>
-                      <span className="shrink-0 rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      <span className="shrink-0 rounded bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                         {getProviderById(alt.providerId).name}
                       </span>
                     </button>
@@ -577,6 +633,39 @@ export default function WatchView({
               </div>
             )}
           </section>
+
+          {/* Multi-Part / Season Switcher (Phần 1, Phần 2, Phần 3...) */}
+          {seriesParts.length > 1 && (
+            <section className="space-y-3 border-t border-white/[0.06] pt-6">
+              <h2 className="text-sm font-bold text-white">
+                Các phần phim <span className="font-normal text-zinc-500">({seriesParts.length} phần)</span>
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {seriesParts.map((part) => {
+                  const isCurrent = part.slug === movie.slug
+                  return (
+                    <button
+                      key={`${part.providerId}-${part.slug}`}
+                      type="button"
+                      onClick={() => {
+                        if (!isCurrent) onSwitchMovie(part.providerId, part.slug)
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                        isCurrent
+                          ? 'bg-emerald-400 text-[#06140f] shadow-sm'
+                          : 'bg-white/[0.06] text-zinc-200 hover:bg-white/14 hover:text-white'
+                      }`}
+                    >
+                      <span>{part.label}</span>
+                      {part.year && (
+                        <span className="text-[11px] opacity-70">({part.year})</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Episodes Grid */}
           {episodes.length > 1 && (
@@ -607,9 +696,9 @@ export default function WatchView({
                       key={ep.slug}
                       type="button"
                       onClick={() => handleSelectEpisode(ep.slug)}
-                      className={`truncate rounded-lg px-2 py-2 text-center text-xs font-semibold transition ${
+                      className={`truncate rounded-lg px-2 py-2 text-center text-xs font-bold transition ${
                         active
-                          ? 'bg-amber-400 text-[#0b0c10]'
+                          ? 'bg-emerald-400 text-[#06140f]'
                           : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
                       }`}
                     >
@@ -642,8 +731,8 @@ export default function WatchView({
 
               <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
                 {movie.tmdbScore && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-2.5 py-0.5 text-amber-300">
-                    <Star className="h-3 w-3 fill-amber-300" />
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-400/15 px-2.5 py-0.5 text-emerald-300">
+                    <Star className="h-3 w-3 fill-emerald-300" />
                     {movie.tmdbScore.toFixed(1)}
                   </span>
                 )}
@@ -673,7 +762,7 @@ export default function WatchView({
                       key={cat.slug}
                       type="button"
                       onClick={() => onSelectGenre(cat.slug)}
-                      className="rounded-lg bg-white/[0.06] px-3 py-1 text-xs font-medium text-zinc-200 transition hover:bg-amber-400 hover:text-[#0b0c10]"
+                      className="rounded-lg bg-white/[0.06] px-3 py-1 text-xs font-semibold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#06140f]"
                     >
                       {cat.name}
                     </button>
@@ -694,6 +783,7 @@ export default function WatchView({
               <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
                 {castAndCrew.slice(0, 20).map((person) => {
                   const avatarUrl = personAvatars[person.name]
+                  const isBroken = brokenAvatars[person.name]
                   return (
                     <button
                       key={`${person.role}-${person.name}`}
@@ -701,22 +791,25 @@ export default function WatchView({
                       onClick={() => onSearchPerson(person.name)}
                       className="group flex w-22 shrink-0 flex-col items-center text-center focus:outline-none"
                     >
-                      <div className="h-18 w-18 overflow-hidden rounded-full bg-[#181a24] ring-1 ring-white/10 transition duration-200 group-hover:scale-105 group-hover:ring-2 group-hover:ring-amber-400">
-                        {avatarUrl ? (
+                      <div className="h-18 w-18 overflow-hidden rounded-full bg-[#181a24] ring-1 ring-white/10 transition duration-200 group-hover:scale-105 group-hover:ring-2 group-hover:ring-emerald-400">
+                        {avatarUrl && !isBroken ? (
                           <img
                             src={avatarUrl}
                             alt={person.name}
                             loading="lazy"
                             referrerPolicy="no-referrer"
+                            onError={() =>
+                              setBrokenAvatars((prev) => ({ ...prev, [person.name]: true }))
+                            }
                             className="h-full w-full object-cover object-top"
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs font-bold text-zinc-400">
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500/20 to-teal-500/10 text-xs font-extrabold text-emerald-200">
                             {getInitials(person.name)}
                           </div>
                         )}
                       </div>
-                      <p className="mt-2 line-clamp-2 text-xs font-semibold leading-snug text-zinc-200 group-hover:text-amber-300">
+                      <p className="mt-2 line-clamp-2 text-xs font-bold leading-snug text-zinc-200 group-hover:text-emerald-300">
                         {person.name}
                       </p>
                       <p className="text-[10.5px] text-zinc-500">{person.role}</p>
@@ -749,11 +842,11 @@ export default function WatchView({
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
-                      <Play className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      <Play className="h-4 w-4 fill-emerald-400 text-emerald-400" />
                     </div>
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="line-clamp-2 text-xs font-semibold leading-snug text-zinc-100 group-hover:text-amber-300">
+                    <p className="line-clamp-2 text-xs font-bold leading-snug text-zinc-100 group-hover:text-emerald-300">
                       {rel.name}
                     </p>
                     <p className="truncate text-[11px] text-zinc-500">

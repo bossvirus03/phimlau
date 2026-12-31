@@ -1,32 +1,22 @@
-# React + TypeScript + Vite
+# Omni Movive — Web Xem Phim Trực Tuyến Tối Giản
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Ứng dụng web xem phim trực tuyến tốc độ cao xây dựng bằng **Vite + React + TypeScript + Tailwind CSS v4 + HLS.js**, tự động dò tìm & chuyển đổi mượt mà giữa **8 nguồn phát phim**.
 
-Currently, two official plugins are available:
+## Tính năng chính
+- **8 nguồn phát phim song song**:
+  - **2 kho phim & Vietsub Việt Nam**: KKPhim (`phimapi.com`), NguonC (`phim.nguonc.com`) + hỗ trợ thêm domain mirror tùy chỉnh.
+  - **6 nguồn phát quốc tế HD/4K** (tự động map theo TMDB/IMDb, mặc định **VidFast**): VidFast, VidSrc.to, VidSrc.me, NontonGo, VidSrc.cc, VidLink.
+- **Tự động đo tốc độ & chuyển server nhanh**: Ghi nhớ host HLS lỗi để bỏ qua trong `0ms`, tự chuyển server khi nguồn treo/không phản hồi và có nút đổi server nhanh 1 click.
+- **Chặn quảng cáo thông minh**: Cắt đoạn quảng cáo chèn `#EXT-X-DISCONTINUITY` trong luồng HLS `.m3u8`, chặn popup `window.open` ngoài ý muốn và tùy chọn Sandbox cho iframe.
+- **Gom phim nhiều phần / nhiều mùa**: Tự động gộp các phần (`Phần 1`, `Phần 2`, `Season 2`...) thành 1 thẻ phim duy nhất và hiển thị thanh chuyển phần ngay trong trang xem phim.
+- **Tìm phim theo Tên phim & Diễn viên / Đạo diễn**: Tra cứu danh sách phim theo nghệ sĩ kèm ảnh chân dung thật từ Wikipedia.
+- **Tủ phim cá nhân**: Tự động lưu phim đang xem dở (trên cả HLS lẫn VidFast/Embed) và danh sách phim yêu thích trong `localStorage`.
+- **Tối ưu hiệu năng & SEO**: Code-splitting riêng trang xem phim, cache API 5 phút + prefetch khi rê chuột, đầy đủ thẻ Meta SEO / Open Graph / Twitter Card / PWA Manifest và logo SVG riêng.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Chạy dự án
+```bash
+npm install
+npm run dev      # Chạy môi trường phát triển (http://localhost:5173)
+npm run build    # Build bản production (dist/)
+npm run preview  # Xem trước bản production
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

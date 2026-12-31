@@ -513,8 +513,8 @@ export function VideoPlayer({
           <div className="relative h-full w-full">
             {embedLoading && (
               <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#07080c]/85 backdrop-blur-sm">
-                <div className="h-9 w-9 animate-spin rounded-full border-2 border-sky-400/25 border-t-sky-400" />
-                <p className="text-xs font-medium text-slate-300">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400" />
+                <p className="text-xs font-semibold text-zinc-300">
                   Đang kết nối {serverName}...
                 </p>
               </div>
@@ -666,7 +666,7 @@ export function VideoPlayer({
                     style={{ width: `${Math.min(100, bufferedPct)}%` }}
                   />
                   <div
-                    className="absolute inset-y-0 left-0 bg-amber-400"
+                    className="absolute inset-y-0 left-0 bg-emerald-400"
                     style={{ width: `${Math.min(100, progressPct)}%` }}
                   />
                 </div>
@@ -862,8 +862,8 @@ export function VideoPlayer({
                   setFallbackNotice(null)
                   setMode('hls')
                 }}
-                className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
-                  mode === 'hls' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-400 hover:text-white'
+                className={`rounded-md px-3 py-1 text-[11px] font-bold transition ${
+                  mode === 'hls' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 HLS Trực tiếp
@@ -871,8 +871,8 @@ export function VideoPlayer({
               <button
                 type="button"
                 onClick={() => setMode('embed')}
-                className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
-                  mode === 'embed' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-400 hover:text-white'
+                className={`rounded-md px-3 py-1 text-[11px] font-bold transition ${
+                  mode === 'embed' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Embed
@@ -920,7 +920,7 @@ export function VideoPlayer({
                 <button
                   type="button"
                   onClick={onManualNextServer}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-[11px] font-bold text-[#0b0c10] transition hover:bg-amber-300"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-[#06140f] transition hover:bg-emerald-300"
                 >
                   <RefreshCw className="h-3 w-3" />
                   Đổi server nhanh
@@ -931,9 +931,9 @@ export function VideoPlayer({
                 <button
                   type="button"
                   onClick={onToggleAutoSwitch}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
                     autoSwitchEnabled
-                      ? 'bg-amber-400/15 text-amber-300'
+                      ? 'bg-emerald-400/15 text-emerald-300'
                       : 'bg-white/[0.06] text-zinc-400 hover:text-white'
                   }`}
                 >
@@ -944,7 +944,7 @@ export function VideoPlayer({
             </>
           )}
 
-          {fallbackNotice && <span className="font-medium text-amber-300">{fallbackNotice}</span>}
+          {fallbackNotice && <span className="font-semibold text-emerald-300">{fallbackNotice}</span>}
         </div>
 
         {mode === 'hls' && (

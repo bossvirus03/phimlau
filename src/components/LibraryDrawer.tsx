@@ -51,9 +51,9 @@ export function LibraryDrawer({
             <button
               type="button"
               onClick={() => setTab('history')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
                 tab === 'history'
-                  ? 'bg-rose-500 text-white'
+                  ? 'bg-emerald-400 text-[#06140f]'
                   : 'bg-[#252938] text-slate-300 hover:bg-white/15 hover:text-white'
               }`}
             >
@@ -63,9 +63,9 @@ export function LibraryDrawer({
             <button
               type="button"
               onClick={() => setTab('favorites')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
                 tab === 'favorites'
-                  ? 'bg-rose-500 text-white'
+                  ? 'bg-emerald-400 text-[#06140f]'
                   : 'bg-[#252938] text-slate-300 hover:bg-white/15 hover:text-white'
               }`}
             >
@@ -132,7 +132,7 @@ export function LibraryDrawer({
                           <Play className="h-4 w-4 fill-white text-white" />
                         </div>
                         <div className="absolute inset-x-0 bottom-0 h-1 bg-black/25">
-                          <div className="h-full bg-rose-500" style={{ width: `${pct}%` }} />
+                          <div className="h-full bg-emerald-400" style={{ width: `${pct}%` }} />
                         </div>
                       </button>
 
@@ -149,7 +149,7 @@ export function LibraryDrawer({
                           {item.episodeName}
                           {item.serverName ? ` · ${item.serverName}` : ''}
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-rose-400">
+                        <p className="mt-1 text-xs font-semibold text-emerald-400">
                           Đã xem {formatDuration(item.currentTime)} / {formatDuration(item.duration)} ({pct}%)
                         </p>
                       </button>

@@ -71,9 +71,40 @@ async function queryWikiPageImages(
   return result
 }
 
+async function queryTvMazeAvatar(name: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://api.tvmaze.com/search/people?q=${encodeURIComponent(name)}`,
+    )
+    if (!res.ok) return null
+    const list = (await res.json()) as Array<{
+      person?: { name?: string; image?: { medium?: string; original?: string } | null }
+    }>
+    const target = name.trim().toLowerCase()
+    const exact = list.find(
+      (item) =>
+        item.person?.name?.trim().toLowerCase() === target &&
+        (item.person.image?.medium || item.person.image?.original),
+    )
+    if (exact?.person?.image) {
+      return exact.person.image.medium || exact.person.image.original || null
+    }
+    const partial = list.find(
+      (item) =>
+        item.person?.name?.toLowerCase().includes(target) &&
+        (item.person.image?.medium || item.person.image?.original),
+    )
+    return partial?.person?.image?.medium || partial?.person?.image?.original || null
+  } catch {
+    return null
+  }
+}
+
 /**
- * Batch-fetches real headshot thumbnails for actors & directors via Wikipedia API (CORS *, keyless).
- * Checks en.wikipedia, then falls back to vi.wikipedia and "(actor)" / "(director)" disambiguations.
+ * Batch-fetches real headshot thumbnails for actors & directors:
+ * 1. EN + VI Wikipedia batch (fast 1-request lookup)
+ * 2. Wikipedia "(actor)/(actress)/(director)" disambiguation batch
+ * 3. TVMaze People API fallback for supporting cast without Wikipedia photos
  */
 export async function fetchPersonAvatars(names: string[]): Promise<Record<string, string>> {
   const cleanNames = Array.from(new Set(names.map((n) => n.trim()).filter(Boolean)))
@@ -98,7 +129,7 @@ export async function fetchPersonAvatars(names: string[]): Promise<Record<string
     queryWikiPageImages('vi', missing),
   ])
 
-  const stillMissing: string[] = []
+  const afterStep1: string[] = []
   for (const name of missing) {
     const key = name.toLowerCase()
     const url = enMap.get(key) || viMap.get(key)
@@ -106,27 +137,44 @@ export async function fetchPersonAvatars(names: string[]): Promise<Record<string
       avatarCache.set(key, url)
       out[name] = url
     } else {
-      stillMissing.push(name)
+      afterStep1.push(name)
     }
   }
 
-  // Step 2: Disambiguation pass for common actor/director page titles (e.g. "John Crowley (director)")
-  if (stillMissing.length > 0) {
+  // Step 2: Wikipedia disambiguation pass
+  const afterStep2: string[] = []
+  if (afterStep1.length > 0) {
     const disambigTitles: string[] = []
-    for (const name of stillMissing.slice(0, 15)) {
+    for (const name of afterStep1.slice(0, 15)) {
       disambigTitles.push(`${name} (actor)`, `${name} (actress)`, `${name} (director)`)
     }
     const disambigMap = await queryWikiPageImages('en', disambigTitles)
-    for (const name of stillMissing) {
+    for (const name of afterStep1) {
       const key = name.toLowerCase()
       const url =
         disambigMap.get(`${key} (actor)`) ||
         disambigMap.get(`${key} (actress)`) ||
-        disambigMap.get(`${key} (director)`) ||
-        null
+        disambigMap.get(`${key} (director)`)
+      if (url) {
+        avatarCache.set(key, url)
+        out[name] = url
+      } else {
+        afterStep2.push(name)
+      }
+    }
+  }
+
+  // Step 3: TVMaze People API fallback for remaining supporting cast
+  if (afterStep2.length > 0) {
+    const tvTargets = afterStep2.slice(0, 12)
+    const tvResults = await Promise.allSettled(tvTargets.map((n) => queryTvMazeAvatar(n)))
+    tvResults.forEach((res, idx) => {
+      const name = tvTargets[idx]
+      const key = name.toLowerCase()
+      const url = res.status === 'fulfilled' ? res.value : null
       avatarCache.set(key, url)
       if (url) out[name] = url
-    }
+    })
   }
 
   return out

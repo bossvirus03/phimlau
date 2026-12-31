@@ -23,6 +23,14 @@ export interface GenreItem {
   slug: string
 }
 
+export interface MoviePartRef {
+  slug: string
+  providerId: string
+  label: string
+  partNumber: number
+  year?: string
+}
+
 export interface MovieSummary {
   slug: string
   name: string
@@ -41,6 +49,7 @@ export interface MovieSummary {
   tmdbSeason?: number
   imdbId?: string
   categories?: GenreItem[]
+  parts?: MoviePartRef[]
 }
 
 export interface EpisodeItem {

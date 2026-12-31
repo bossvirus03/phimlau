@@ -92,7 +92,7 @@ export function SourceDrawer({
           <button
             type="button"
             onClick={onAutoSelectFastest}
-            className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-400"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-xs font-extrabold text-[#06140f] transition hover:bg-emerald-300"
           >
             <Zap className="h-3.5 w-3.5" />
             Tự chọn nhanh nhất
@@ -183,7 +183,7 @@ export function SourceDrawer({
                 onKeyDown={(e) => e.key === 'Enter' && onSelectProvider(provider.id)}
                 className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-4 transition ${
                   isActive
-                    ? 'border-rose-500/60 bg-[#252938]'
+                    ? 'border-emerald-400/60 bg-[#1a2420]'
                     : 'border-white/10 bg-[#171a24] hover:border-white/20 hover:bg-[#222634]'
                 }`}
               >
@@ -196,7 +196,7 @@ export function SourceDrawer({
                       </span>
                     )}
                     {isActive && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-[#06140f]">
                         <Check className="h-2.5 w-2.5" /> Đang dùng
                       </span>
                     )}

@@ -1,6 +1,7 @@
 import {
   Bookmark,
   BookmarkCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,10 +18,13 @@ import {
   X,
 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BrandLogo } from './components/BrandLogo'
 import { LibraryDrawer } from './components/LibraryDrawer'
 import { MovieCard } from './components/MovieCard'
 import { SourceDrawer } from './components/SourceDrawer'
+import { useScrollMotion } from './hooks/useScrollMotion'
 import { searchMoviesByPerson, type PersonSearchResult } from './services/actorSearch'
+import { updatePageMeta } from './services/seo'
 import {
   DEFAULT_GENRES,
   fetchGenres,
@@ -34,6 +38,7 @@ import {
   searchMovies,
 } from './services/apiEngine'
 import { EXTERNAL_EMBED_SOURCES } from './services/embedSources'
+import { groupMovieList } from './services/seriesGrouper'
 import {
   clearWatchHistory,
   getCustomProviders,
@@ -74,14 +79,54 @@ interface WatchRoute {
   slug: string
 }
 
-function parseHash(): WatchRoute | null {
-  const hash = window.location.hash
-  const match = hash.match(/^#\/watch\/([^/]+)\/(.+)$/)
-  if (!match) return null
-  return {
-    providerId: decodeURIComponent(match[1]),
-    slug: decodeURIComponent(match[2]),
+const SLUG_PROVIDER_STORAGE_KEY = 'omnimovive:slug-provider:v1'
+
+function rememberSlugProvider(slug: string, providerId: string): void {
+  try {
+    const raw = sessionStorage.getItem(SLUG_PROVIDER_STORAGE_KEY)
+    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+    map[slug] = providerId
+    sessionStorage.setItem(SLUG_PROVIDER_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    // Ignore
   }
+}
+
+function getRememberedSlugProvider(slug: string): string | null {
+  try {
+    const raw = sessionStorage.getItem(SLUG_PROVIDER_STORAGE_KEY)
+    if (!raw) return null
+    const map = JSON.parse(raw) as Record<string, string>
+    return map[slug] ?? null
+  } catch {
+    return null
+  }
+}
+
+function parseHash(fallbackProviderId = 'kkphim'): WatchRoute | null {
+  const hash = window.location.hash
+
+  // Clean URL format without exposing provider: #/phim/<slug>
+  const cleanMatch = hash.match(/^#\/phim\/(.+)$/)
+  if (cleanMatch) {
+    const slug = decodeURIComponent(cleanMatch[1])
+    return {
+      providerId: getRememberedSlugProvider(slug) || fallbackProviderId,
+      slug,
+    }
+  }
+
+  // Backward compatibility for legacy #/watch/<provider>/<slug> links -> silently rewrite to clean URL
+  const legacyMatch = hash.match(/^#\/watch\/([^/]+)\/(.+)$/)
+  if (legacyMatch) {
+    const providerId = decodeURIComponent(legacyMatch[1])
+    const slug = decodeURIComponent(legacyMatch[2])
+    rememberSlugProvider(slug, providerId)
+    window.history.replaceState(null, '', `#/phim/${encodeURIComponent(slug)}`)
+    return { providerId, slug }
+  }
+
+  return null
 }
 
 export default function App() {
@@ -94,9 +139,12 @@ export default function App() {
   const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [disabledEmbedIds, setDisabledEmbedIds] = useState<string[]>(() => getDisabledEmbedIds())
-  const [scrolled, setScrolled] = useState(false)
+  const { scrollY, progress: scrollProgress } = useScrollMotion()
+  const scrolled = scrollY > 30
 
-  const [watchRoute, setWatchRoute] = useState<WatchRoute | null>(() => parseHash())
+  const [watchRoute, setWatchRoute] = useState<WatchRoute | null>(() =>
+    parseHash(getPreferredProviderId() || getAllProviders()[0].id),
+  )
 
   const [category, setCategory] = useState<CategoryKey>('moi-cap-nhat')
   const [selectedGenre, setSelectedGenre] = useState<string>('')
@@ -130,19 +178,13 @@ export default function App() {
   )
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 30)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
     const onHashChange = () => {
-      setWatchRoute(parseHash())
+      setWatchRoute(parseHash(activeProvider.id))
       refreshLibrary()
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [refreshLibrary])
+  }, [activeProvider.id, refreshLibrary])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -227,7 +269,7 @@ export default function App() {
             const res = await searchMoviesByPerson(debouncedQuery, providers)
             if (!cancelled) {
               setPersonResult(res)
-              setMovies(res.movies)
+              setMovies(groupMovieList(res.movies))
               setTotalPages(1)
             }
             return
@@ -236,13 +278,13 @@ export default function App() {
           if (searchAllSources) {
             const merged = await searchAcrossProviders(debouncedQuery, providers)
             if (!cancelled) {
-              setMovies(merged)
+              setMovies(groupMovieList(merged))
               setTotalPages(1)
             }
           } else {
             const res = await searchMovies(activeProvider, debouncedQuery, page)
             if (!cancelled) {
-              setMovies(res.items)
+              setMovies(groupMovieList(res.items))
               setTotalPages(Math.max(1, res.totalPages))
             }
           }
@@ -257,7 +299,7 @@ export default function App() {
             selectedGenre || undefined,
           )
           if (!cancelled) {
-            setMovies(res.items)
+            setMovies(groupMovieList(res.items))
             setTotalPages(Math.max(1, res.totalPages))
             setHeroIndex(0)
           }
@@ -269,7 +311,7 @@ export default function App() {
           const res = await fetchMovieList(fallback, category, page, selectedGenre || undefined)
           if (!cancelled) {
             setActiveProviderId(fallback.id)
-            setMovies(res.items)
+            setMovies(groupMovieList(res.items))
             setTotalPages(Math.max(1, res.totalPages))
             setHeroIndex(0)
           }
@@ -316,13 +358,17 @@ export default function App() {
 
   const openMovie = useCallback((movie: MovieSummary) => {
     setSearchOpen(false)
-    window.location.hash = `#/watch/${encodeURIComponent(movie.providerId)}/${encodeURIComponent(movie.slug)}`
+    rememberSlugProvider(movie.slug, movie.providerId)
+    window.location.hash = `#/phim/${encodeURIComponent(movie.slug)}`
+    setWatchRoute({ providerId: movie.providerId, slug: movie.slug })
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [])
 
   const openWatchByIds = useCallback((providerId: string, slug: string) => {
     setSearchOpen(false)
-    window.location.hash = `#/watch/${encodeURIComponent(providerId)}/${encodeURIComponent(slug)}`
+    rememberSlugProvider(slug, providerId)
+    window.location.hash = `#/phim/${encodeURIComponent(slug)}`
+    setWatchRoute({ providerId, slug })
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [])
 
@@ -395,13 +441,50 @@ export default function App() {
     })
   }
 
+  // Keep document title & OG meta tags synchronized with current browse/search view
+  useEffect(() => {
+    if (watchRoute) return
+    if (debouncedQuery) {
+      updatePageMeta({
+        title:
+          searchMode === 'person'
+            ? `Phim của ${personResult?.personName || debouncedQuery}`
+            : `Tìm kiếm: ${debouncedQuery}`,
+      })
+      return
+    }
+    if (selectedGenre) {
+      const gName = genres.find((g) => g.slug === selectedGenre)?.name ?? selectedGenre
+      updatePageMeta({ title: `Thể loại ${gName}` })
+      return
+    }
+    if (category !== 'moi-cap-nhat') {
+      const catLabel = CATEGORIES.find((c) => c.key === category)?.label
+      updatePageMeta({ title: catLabel })
+      return
+    }
+    updatePageMeta({})
+  }, [watchRoute, debouncedQuery, searchMode, personResult?.personName, selectedGenre, genres, category])
+
   const activeHealth = healthMap[activeProvider.id]
   const totalActiveSources =
     providers.length + (EXTERNAL_EMBED_SOURCES.length - disabledEmbedIds.length)
   const libraryCount = history.length + favorites.length
 
+  const heroParallaxY = Math.min(scrollY * 0.32, 220)
+  const heroContentY = Math.min(scrollY * 0.16, 110)
+  const heroContentOpacity = Math.max(0.15, 1 - scrollY / 560)
+
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-zinc-100">
+    <div className="emerald-aurora min-h-screen bg-[#0b0c10] text-zinc-100">
+      {/* Top 60fps Emerald Scroll Progress Bar */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] bg-transparent">
+        <div
+          className="h-full origin-left bg-gradient-to-r from-emerald-500 via-emerald-300 to-teal-300 shadow-[0_0_12px_rgba(52,211,153,0.85)] transition-transform duration-75"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
+      </div>
+
       {/* Transparent-to-Glass Cinema Header */}
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
@@ -423,12 +506,10 @@ export default function App() {
                 setPage(1)
                 goHome()
               }}
-              className="flex shrink-0 items-center gap-2 text-base font-extrabold tracking-tight text-white focus:outline-none"
+              aria-label="Omni Movive Trang chủ"
+              className="shrink-0 focus:outline-none"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400 text-[#0b0c10]">
-                <Play className="h-4 w-4 translate-x-0.5 fill-[#0b0c10]" />
-              </span>
-              <span>PHIMLAU</span>
+              <BrandLogo />
             </button>
 
             <nav className="hidden items-center gap-5 lg:flex">
@@ -448,8 +529,8 @@ export default function App() {
                       setPage(1)
                       if (watchRoute) goHome()
                     }}
-                    className={`whitespace-nowrap text-[13.5px] font-semibold transition ${
-                      active ? 'text-amber-400' : 'text-zinc-300 hover:text-white'
+                    className={`whitespace-nowrap text-[14px] font-bold transition ${
+                      active ? 'text-emerald-400' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     {cat.label}
@@ -468,7 +549,7 @@ export default function App() {
               }}
               className="inline-flex h-9 items-center gap-2 rounded-xl bg-white/[0.08] px-3.5 text-xs font-medium text-zinc-200 backdrop-blur-md transition hover:bg-white/15 hover:text-white"
             >
-              <Search className="h-3.5 w-3.5 text-amber-400" />
+              <Search className="h-3.5 w-3.5 text-emerald-400" />
               <span className="max-w-[130px] truncate">{debouncedQuery || 'Tìm phim, diễn viên...'}</span>
               <kbd className="hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400 sm:inline">
                 /
@@ -481,12 +562,12 @@ export default function App() {
                 refreshLibrary()
                 setLibraryOpen(true)
               }}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.08] px-3 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
             >
-              <Bookmark className="h-3.5 w-3.5 text-amber-400" />
+              <Bookmark className="h-3.5 w-3.5 text-emerald-400" />
               <span className="hidden sm:inline">Tủ phim</span>
               {libraryCount > 0 && (
-                <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0b0c10]">
+                <span className="rounded-md bg-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#06140f]">
                   {libraryCount}
                 </span>
               )}
@@ -495,15 +576,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSourceDrawerOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
                   activeHealth?.status === 'online'
-                    ? 'bg-emerald-400'
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
                     : activeHealth?.status === 'offline'
                       ? 'bg-rose-500'
-                      : 'bg-amber-400 animate-pulse'
+                      : 'bg-emerald-300 animate-pulse'
                 }`}
               />
               <Radio className="h-3.5 w-3.5 text-zinc-400" />
@@ -542,7 +623,7 @@ export default function App() {
         </Suspense>
       ) : (
         <div key="home" className="screen-transition">
-          {/* 100VH FULL-SCREEN CINEMA HERO */}
+          {/* 100VH FULL-SCREEN CINEMA HERO WITH SCROLL PARALLAX */}
           {showHero && (
             <section className="relative h-screen min-h-[640px] w-full overflow-hidden">
               {featuredMovie ? (
@@ -552,23 +633,32 @@ export default function App() {
                     src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
                     alt={featuredMovie.name}
                     referrerPolicy="no-referrer"
-                    className="hero-fade h-full w-full object-cover object-center"
+                    style={{
+                      transform: `translate3d(0, ${heroParallaxY}px, 0) scale(${1 + scrollY * 0.00018})`,
+                    }}
+                    className="hero-fade h-full w-full object-cover object-center will-change-transform"
                   />
 
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/45 to-transparent" />
                   <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c10]/95 via-[#0b0c10]/45 to-transparent" />
 
-                  <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-4 pb-16 sm:px-8 sm:pb-20 lg:flex-row lg:items-end">
+                  <div
+                    style={{
+                      transform: `translate3d(0, -${heroContentY}px, 0)`,
+                      opacity: heroContentOpacity,
+                    }}
+                    className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-4 pb-16 will-change-transform sm:px-8 sm:pb-20 lg:flex-row lg:items-end"
+                  >
                     <div key={featuredMovie.slug} className="screen-transition max-w-2xl space-y-5">
-                      <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+                      <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
                         {featuredMovie.tmdbScore && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[#0b0c10] font-extrabold">
-                            <Star className="h-3.5 w-3.5 fill-[#0b0c10]" />
+                          <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-2.5 py-1 text-[#06140f] font-extrabold">
+                            <Star className="h-3.5 w-3.5 fill-[#06140f]" />
                             {featuredMovie.tmdbScore.toFixed(1)}
                           </span>
                         )}
                         {featuredMovie.quality && (
-                          <span className="rounded-lg bg-white/15 px-2.5 py-1 text-white backdrop-blur-md">
+                          <span className="rounded-xl bg-white/15 px-2.5 py-1 text-white backdrop-blur-md">
                             {featuredMovie.quality}
                           </span>
                         )}
@@ -579,16 +669,16 @@ export default function App() {
                           <span className="text-zinc-300">· {featuredMovie.lang}</span>
                         )}
                         {featuredMovie.episodeCurrent && (
-                          <span className="text-amber-300">· {featuredMovie.episodeCurrent}</span>
+                          <span className="text-emerald-300">· {featuredMovie.episodeCurrent}</span>
                         )}
                       </div>
 
                       <div className="space-y-1.5">
-                        <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white drop-shadow-md sm:text-5xl lg:text-6xl">
+                        <h1 className="text-4xl font-black leading-[1.08] tracking-tight text-white drop-shadow-md sm:text-5xl lg:text-6xl">
                           {featuredMovie.name}
                         </h1>
                         {featuredMovie.originName && (
-                          <p className="text-base font-medium text-zinc-300/85">
+                          <p className="text-base font-semibold text-zinc-300/85">
                             {featuredMovie.originName}
                           </p>
                         )}
@@ -604,7 +694,7 @@ export default function App() {
                                 setSelectedGenre(c.slug)
                                 setPage(1)
                               }}
-                              className="rounded-lg bg-white/10 px-3 py-1 text-xs font-medium text-zinc-100 backdrop-blur-md transition hover:bg-amber-400 hover:text-[#0b0c10]"
+                              className="rounded-xl bg-white/10 px-3.5 py-1 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:bg-emerald-400 hover:text-[#06140f]"
                             >
                               {c.name}
                             </button>
@@ -619,9 +709,9 @@ export default function App() {
                           onMouseEnter={() =>
                             prefetchMovieDetail(activeProvider, featuredMovie.slug)
                           }
-                          className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-amber-400 px-8 text-sm font-extrabold text-[#0b0c10] shadow-[0_12px_36px_rgba(251,191,36,0.35)] transition hover:scale-[1.02] hover:bg-amber-300"
+                          className="inline-flex h-12 items-center gap-2.5 rounded-2xl bg-emerald-400 px-8 text-sm font-extrabold text-[#06140f] shadow-[0_12px_36px_rgba(52,211,153,0.4)] transition hover:scale-[1.03] hover:bg-emerald-300"
                         >
-                          <Play className="h-4 w-4 fill-[#0b0c10]" />
+                          <Play className="h-4 w-4 fill-[#06140f]" />
                           Xem Ngay
                         </button>
 
@@ -631,11 +721,11 @@ export default function App() {
                             const { favorites: next } = toggleFavoriteMovie(featuredMovie)
                             setFavorites(next)
                           }}
-                          className="inline-flex h-12 items-center gap-2 rounded-xl bg-white/12 px-6 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
+                          className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white/12 px-6 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/20"
                         >
                           {isFavoriteMovie(featuredMovie.slug, featuredMovie.providerId) ? (
                             <>
-                              <BookmarkCheck className="h-4 w-4 text-amber-400" />
+                              <BookmarkCheck className="h-4 w-4 text-emerald-400" />
                               Đã lưu
                             </>
                           ) : (
@@ -659,7 +749,7 @@ export default function App() {
                             title={hm.name}
                             className={`relative h-20 w-14 overflow-hidden rounded-xl transition-all duration-300 sm:h-24 sm:w-16 ${
                               idx === heroIndex
-                                ? 'scale-108 ring-2 ring-amber-400 shadow-[0_10px_30px_rgba(0,0,0,0.8)]'
+                                ? 'scale-108 ring-2 ring-emerald-400 shadow-[0_10px_30px_rgba(16,185,129,0.45)]'
                                 : 'opacity-50 ring-1 ring-white/15 hover:opacity-90'
                             }`}
                           >
@@ -674,6 +764,18 @@ export default function App() {
                       </div>
                     )}
                   </div>
+
+                  {/* Animated Scroll-Down Cue (fades out once scrolling begins) */}
+                  <button
+                    type="button"
+                    onClick={() => window.scrollTo({ top: window.innerHeight - 64, behavior: 'smooth' })}
+                    className={`animate-float-cue absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1 text-[11px] font-bold text-zinc-200 backdrop-blur-md transition-opacity duration-300 hover:bg-emerald-400 hover:text-[#06140f] ${
+                      scrollY > 80 ? 'pointer-events-none opacity-0' : 'opacity-85'
+                    }`}
+                  >
+                    <span>Cuộn để khám phá</span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
                 </>
               ) : (
                 <div className="skeleton-shimmer h-full w-full" />
@@ -703,8 +805,8 @@ export default function App() {
                       setSearchMode('title')
                       setPage(1)
                     }}
-                    className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                      active ? 'bg-amber-400 text-[#0b0c10]' : 'bg-white/[0.07] text-zinc-300'
+                    className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                      active ? 'bg-emerald-400 text-[#06140f]' : 'bg-white/[0.07] text-zinc-300'
                     }`}
                   >
                     {cat.label}
@@ -717,14 +819,14 @@ export default function App() {
             {showHero && history.length > 0 && (
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="inline-flex items-center gap-2 text-lg font-bold text-white">
-                    <Clock className="h-4 w-4 text-amber-400" />
+                  <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-white">
+                    <Clock className="h-4 w-4 text-emerald-400" />
                     Tiếp tục xem
                   </h2>
                   <button
                     type="button"
                     onClick={() => setLibraryOpen(true)}
-                    className="text-xs font-semibold text-zinc-400 hover:text-amber-300"
+                    className="text-xs font-bold text-zinc-400 hover:text-emerald-300"
                   >
                     Xem tất cả →
                   </button>
@@ -746,7 +848,7 @@ export default function App() {
                           onClick={() => openWatchByIds(item.providerId, item.slug)}
                           className="block w-full text-left"
                         >
-                          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[#151720] ring-1 ring-white/[0.07] transition duration-300 group-hover:ring-amber-400/50">
+                          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#14191b] ring-1 ring-white/[0.07] transition duration-300 group-hover:-translate-y-1 group-hover:ring-emerald-400/50">
                             <img
                               src={item.thumbUrl || item.posterUrl}
                               alt={item.name}
@@ -756,11 +858,11 @@ export default function App() {
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
                             <div className="absolute inset-x-3 bottom-2.5 h-1 overflow-hidden rounded-full bg-white/25">
-                              <div className="h-full rounded-full bg-amber-400" style={{ width: `${pct}%` }} />
+                              <div className="h-full rounded-full bg-emerald-400" style={{ width: `${pct}%` }} />
                             </div>
                           </div>
                           <div className="mt-2 px-0.5">
-                            <p className="truncate text-xs font-semibold text-zinc-100 group-hover:text-amber-300">
+                            <p className="truncate text-xs font-bold text-zinc-100 group-hover:text-emerald-300">
                               {item.name}
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-zinc-500">
@@ -815,8 +917,8 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSearchMode('title')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                          searchMode === 'title' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-300'
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          searchMode === 'title' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-300'
                         }`}
                       >
                         <Film className="h-3.5 w-3.5" />
@@ -825,8 +927,8 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSearchMode('person')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                          searchMode === 'person' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-300'
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          searchMode === 'person' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-300'
                         }`}
                       >
                         <Users className="h-3.5 w-3.5" />
@@ -873,9 +975,9 @@ export default function App() {
                       setSelectedGenre('')
                       setPage(1)
                     }}
-                    className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                    className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
                       !selectedGenre
-                        ? 'bg-amber-400 text-[#0b0c10]'
+                        ? 'bg-emerald-400 text-[#06140f]'
                         : 'bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white'
                     }`}
                   >
@@ -889,9 +991,9 @@ export default function App() {
                         setSelectedGenre(g.slug === selectedGenre ? '' : g.slug)
                         setPage(1)
                       }}
-                      className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                      className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
                         selectedGenre === g.slug
-                          ? 'bg-amber-400 text-[#0b0c10]'
+                          ? 'bg-emerald-400 text-[#06140f]'
                           : 'bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white'
                       }`}
                     >
@@ -914,12 +1016,12 @@ export default function App() {
                 </div>
               ) : error ? (
                 <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-white/[0.03] px-4 py-20 text-center">
-                  <Wifi className="h-7 w-7 text-amber-400" />
+                  <Wifi className="h-7 w-7 text-emerald-400" />
                   <p className="text-sm text-zinc-300">{error}</p>
                   <button
                     type="button"
                     onClick={() => setSourceDrawerOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-[#0b0c10]"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-extrabold text-[#06140f]"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Đổi nguồn API phim
@@ -934,12 +1036,13 @@ export default function App() {
               ) : (
                 <div
                   key={`${category}-${selectedGenre}-${page}-${debouncedQuery}`}
-                  className="screen-transition grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+                  className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
                 >
-                  {movies.map((movie) => (
+                  {movies.map((movie, idx) => (
                     <MovieCard
                       key={`${movie.providerId}-${movie.slug}`}
                       movie={movie}
+                      index={idx}
                       showProviderBadge={Boolean(debouncedQuery && searchMode === 'title' && searchAllSources)}
                       onSelect={openMovie}
                     />
@@ -963,8 +1066,8 @@ export default function App() {
                     Trước
                   </button>
 
-                  <span className="px-3 text-xs font-semibold tabular-nums text-zinc-500">
-                    <span className="text-amber-400">{page}</span> / {totalPages}
+                  <span className="px-3 text-xs font-bold tabular-nums text-zinc-500">
+                    <span className="text-emerald-400">{page}</span> / {totalPages}
                   </span>
 
                   <button
@@ -986,6 +1089,47 @@ export default function App() {
         </div>
       )}
 
+      {/* Minimalist Cinema Footer */}
+      <footer className="border-t border-white/[0.06] bg-[#08090d]">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-8">
+          <div className="space-y-2">
+            <BrandLogo />
+            <p className="max-w-md text-xs leading-relaxed text-zinc-500">
+              Trình duyệt phim tối giản, tự động dò tìm & chuyển nhanh giữa {totalActiveSources}{' '}
+              nguồn phát tốc độ cao. Mọi dữ liệu phim được tổng hợp trực tiếp từ API công khai.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-400">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={`ft-${cat.key}`}
+                type="button"
+                onClick={() => {
+                  setCategory(cat.key)
+                  setSelectedGenre('')
+                  setSearchInput('')
+                  setDebouncedQuery('')
+                  setPage(1)
+                  if (watchRoute) goHome()
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                className="transition hover:text-emerald-300"
+              >
+                {cat.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="rounded-lg bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/15"
+            >
+              Lên đầu trang ↑
+            </button>
+          </div>
+        </div>
+      </footer>
+
       {/* Search Spotlight Modal */}
       {searchOpen && (
         <div
@@ -1000,9 +1144,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchMode('title')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
                   searchMode === 'title'
-                    ? 'bg-amber-400 text-[#0b0c10]'
+                    ? 'bg-emerald-400 text-[#06140f]'
                     : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12'
                 }`}
               >
@@ -1012,9 +1156,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchMode('person')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
                   searchMode === 'person'
-                    ? 'bg-amber-400 text-[#0b0c10]'
+                    ? 'bg-emerald-400 text-[#06140f]'
                     : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12'
                 }`}
               >
@@ -1024,7 +1168,7 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-3 border-b border-white/10 pb-3.5">
-              <Search className="h-5 w-5 text-amber-400" />
+              <Search className="h-5 w-5 text-emerald-400" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -1061,7 +1205,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
-                className="shrink-0 font-bold text-amber-400 hover:text-amber-300"
+                className="shrink-0 font-bold text-emerald-400 hover:text-emerald-300"
               >
                 Xem kết quả ↵
               </button>
