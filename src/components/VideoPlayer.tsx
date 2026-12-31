@@ -1,0 +1,960 @@
+import Hls from 'hls.js'
+import {
+  FastForward,
+  Maximize,
+  Minimize,
+  Pause,
+  PictureInPicture2,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  RotateCw,
+  Settings,
+  Shield,
+  ShieldOff,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createAdBlockHlsLoader } from '../services/adBlocker'
+import {
+  isHlsHostKnownFailed,
+  markHlsHostFailed,
+  recordServerLoadTime,
+} from '../services/fastSwitch'
+import type { EpisodeItem } from '../types/movie'
+
+interface VideoPlayerProps {
+  episode: EpisodeItem
+  serverName?: string
+  poster?: string
+  initialTime?: number
+  hasNextEpisode: boolean
+  canSwitchServer?: boolean
+  autoSwitchEnabled?: boolean
+  onToggleAutoSwitch?: () => void
+  onAutoSwitchServer?: (reason: string) => void
+  onManualNextServer?: () => void
+  onProgress?: (currentTime: number, duration: number) => void
+  onNextEpisode?: () => void
+}
+
+interface QualityLevel {
+  index: number
+  label: string
+}
+
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
+
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00'
+  const total = Math.floor(sec)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+export function VideoPlayer({
+  episode,
+  serverName = 'Server',
+  poster,
+  initialTime = 0,
+  hasNextEpisode,
+  canSwitchServer = false,
+  autoSwitchEnabled = true,
+  onToggleAutoSwitch,
+  onAutoSwitchServer,
+  onManualNextServer,
+  onProgress,
+  onNextEpisode,
+}: VideoPlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const hlsRef = useRef<Hls | null>(null)
+  const hideControlsTimer = useRef<number | null>(null)
+  const lastSavedRef = useRef<number>(0)
+  const appliedInitialTimeRef = useRef<boolean>(false)
+
+  const canPlayHls = Boolean(episode.m3u8Url)
+  const canPlayEmbed = Boolean(episode.embedUrl)
+  const shouldStartInEmbed =
+    !canPlayHls || (canPlayEmbed && isHlsHostKnownFailed(episode.m3u8Url))
+
+  const [mode, setMode] = useState<'hls' | 'embed'>(shouldStartInEmbed ? 'embed' : 'hls')
+  const [hlsAdBlock, setHlsAdBlock] = useState(true)
+  const [iframeSandbox, setIframeSandbox] = useState(false)
+  const [blockedAdSegments, setBlockedAdSegments] = useState(0)
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null)
+  const [embedLoading, setEmbedLoading] = useState(false)
+  const embedStartTimeRef = useRef<number>(0)
+  const embedWatchdogRef = useRef<number | null>(null)
+  const onAutoSwitchRef = useRef(onAutoSwitchServer)
+  onAutoSwitchRef.current = onAutoSwitchServer
+
+  const clearEmbedWatchdog = useCallback(() => {
+    if (embedWatchdogRef.current !== null) {
+      window.clearTimeout(embedWatchdogRef.current)
+      embedWatchdogRef.current = null
+    }
+  }, [])
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isBuffering, setIsBuffering] = useState(true)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [bufferedEnd, setBufferedEnd] = useState(0)
+  const [volume, setVolume] = useState(1)
+  const [isMuted, setIsMuted] = useState(false)
+  const [playbackRate, setPlaybackRate] = useState(1)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [showControls, setShowControls] = useState(true)
+  const [showSettings, setShowSettings] = useState(false)
+  const [levels, setLevels] = useState<QualityLevel[]>([])
+  const [currentLevel, setCurrentLevel] = useState<number>(-1)
+  const [hudMessage, setHudMessage] = useState<string | null>(null)
+  const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+
+  const flashHud = useCallback((msg: string) => {
+    setHudMessage(msg)
+    window.setTimeout(() => {
+      setHudMessage((prev) => (prev === msg ? null : prev))
+    }, 900)
+  }, [])
+
+  // Reset mode when episode or server changes (0ms skip for known-failed HLS hosts)
+  useEffect(() => {
+    appliedInitialTimeRef.current = false
+    setFallbackNotice(null)
+    setBlockedAdSegments(0)
+    setNextCountdown(null)
+    setCurrentTime(0)
+    setDuration(0)
+    setBufferedEnd(0)
+    setLevels([])
+    setCurrentLevel(-1)
+    setShowSettings(false)
+    const skipHls =
+      !episode.m3u8Url || (Boolean(episode.embedUrl) && isHlsHostKnownFailed(episode.m3u8Url))
+    setMode(skipHls ? 'embed' : 'hls')
+  }, [episode.slug, episode.m3u8Url, episode.embedUrl])
+
+  // Smart watchdog for Embed iframe: ONLY fires if iframe never completes onLoad within 9s
+  useEffect(() => {
+    clearEmbedWatchdog()
+    if (mode !== 'embed' || !episode.embedUrl) {
+      setEmbedLoading(false)
+      return
+    }
+    setEmbedLoading(true)
+    embedStartTimeRef.current = performance.now()
+
+    if (!autoSwitchEnabled || !canSwitchServer) return
+
+    embedWatchdogRef.current = window.setTimeout(() => {
+      embedWatchdogRef.current = null
+      onAutoSwitchRef.current?.(`${serverName} không phản hồi (>9s)`)
+    }, 9000)
+
+    return () => {
+      clearEmbedWatchdog()
+    }
+  }, [mode, episode.embedUrl, autoSwitchEnabled, canSwitchServer, serverName, clearEmbedWatchdog])
+
+  // Setup HLS.js or native HLS
+  useEffect(() => {
+    if (mode !== 'hls' || !episode.m3u8Url) return
+    const video = videoRef.current
+    if (!video) return
+
+    setIsBuffering(true)
+    let networkRetries = 0
+    let mediaRetries = 0
+
+    const applyInitialSeek = () => {
+      if (!appliedInitialTimeRef.current && initialTime > 5 && video.duration > initialTime + 15) {
+        video.currentTime = initialTime
+        appliedInitialTimeRef.current = true
+        flashHud(`Tiếp tục từ ${formatTime(initialTime)}`)
+      }
+    }
+
+    const fallbackToEmbed = (reason: string) => {
+      markHlsHostFailed(episode.m3u8Url)
+      if (episode.embedUrl) {
+        setFallbackNotice(reason)
+        setMode('embed')
+      } else if (autoSwitchEnabled && canSwitchServer) {
+        onAutoSwitchRef.current?.(reason)
+      }
+    }
+
+    if (Hls.isSupported()) {
+      const loadStart = performance.now()
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        startLevel: -1,
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
+        backBufferLength: 30,
+        fragLoadingMaxRetry: 1,
+        manifestLoadingMaxRetry: 0,
+        manifestLoadingTimeOut: 3000,
+        ...(hlsAdBlock
+          ? {
+              pLoader: createAdBlockHlsLoader((count) => {
+                setBlockedAdSegments((prev) => prev + count)
+              }),
+            }
+          : {}),
+      })
+      hlsRef.current = hls
+
+      let manifestParsed = false
+      const startupGuard = window.setTimeout(() => {
+        if (!manifestParsed) {
+          hls.destroy()
+          fallbackToEmbed('HLS phản hồi chậm (>3.5s) — đã tự chuyển nhanh')
+        }
+      }, 3500)
+
+      hls.loadSource(episode.m3u8Url)
+      hls.attachMedia(video)
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+        manifestParsed = true
+        window.clearTimeout(startupGuard)
+        recordServerLoadTime(serverName, performance.now() - loadStart)
+        const parsedLevels: QualityLevel[] = data.levels
+          .map((lvl, idx) => ({
+            index: idx,
+            label: lvl.height ? `${lvl.height}p` : `Mức ${idx + 1}`,
+          }))
+          .sort((a, b) => {
+            const ha = parseInt(a.label, 10) || 0
+            const hb = parseInt(b.label, 10) || 0
+            return hb - ha
+          })
+        setLevels(parsedLevels)
+        applyInitialSeek()
+        video.play().catch(() => {
+          // Autoplay may be blocked until user interaction
+          setIsBuffering(false)
+        })
+      })
+
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return
+
+        const isManifestOrBlocked =
+          data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+          data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
+          data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR ||
+          data.response?.code === 0 ||
+          data.response?.code === 403 ||
+          data.response?.code === 404
+
+        if (isManifestOrBlocked) {
+          window.clearTimeout(startupGuard)
+          hls.destroy()
+          setIsBuffering(false)
+          fallbackToEmbed('Nguồn HLS bị chặn/không khả dụng — đã tự động chuyển sang trình phát dự phòng')
+          return
+        }
+
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+          networkRetries += 1
+          hls.startLoad()
+          return
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
+          mediaRetries += 1
+          hls.recoverMediaError()
+          return
+        }
+        window.clearTimeout(startupGuard)
+        hls.destroy()
+        setIsBuffering(false)
+        fallbackToEmbed('Nguồn HLS không phản hồi — đã tự động chuyển sang trình phát dự phòng')
+      })
+
+      return () => {
+        window.clearTimeout(startupGuard)
+        hls.destroy()
+        hlsRef.current = null
+      }
+    }
+
+    // Native HLS (Safari / iOS)
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = episode.m3u8Url
+      const onMeta = () => {
+        applyInitialSeek()
+        video.play().catch(() => setIsBuffering(false))
+      }
+      const onErr = () => {
+        fallbackToEmbed('Không phát được HLS trực tiếp — đã chuyển sang trình phát dự phòng')
+      }
+      video.addEventListener('loadedmetadata', onMeta)
+      video.addEventListener('error', onErr)
+      return () => {
+        video.removeEventListener('loadedmetadata', onMeta)
+        video.removeEventListener('error', onErr)
+      }
+    }
+
+    fallbackToEmbed('Trình duyệt không hỗ trợ HLS — đang dùng trình phát dự phòng')
+  }, [
+    mode,
+    episode.m3u8Url,
+    episode.embedUrl,
+    initialTime,
+    flashHud,
+    hlsAdBlock,
+    autoSwitchEnabled,
+    canSwitchServer,
+    serverName,
+  ])
+
+  // Auto-hide controls while playing
+  const scheduleHideControls = useCallback(() => {
+    setShowControls(true)
+    if (hideControlsTimer.current) {
+      window.clearTimeout(hideControlsTimer.current)
+    }
+    if (isPlaying && !showSettings) {
+      hideControlsTimer.current = window.setTimeout(() => {
+        setShowControls(false)
+      }, 2500)
+    }
+  }, [isPlaying, showSettings])
+
+  useEffect(() => {
+    scheduleHideControls()
+    return () => {
+      if (hideControlsTimer.current) window.clearTimeout(hideControlsTimer.current)
+    }
+  }, [isPlaying, showSettings, scheduleHideControls])
+
+  // Track fullscreen state
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
+  // Auto-next episode countdown
+  useEffect(() => {
+    if (nextCountdown === null) return
+    if (nextCountdown <= 0) {
+      setNextCountdown(null)
+      onNextEpisode?.()
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setNextCountdown((c) => (c !== null ? c - 1 : null))
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [nextCountdown, onNextEpisode])
+
+  // Control actions
+  const togglePlay = useCallback(() => {
+    const v = videoRef.current
+    if (!v) return
+    if (v.paused) {
+      v.play().catch(() => {})
+    } else {
+      v.pause()
+    }
+  }, [])
+
+  const seekBy = useCallback(
+    (delta: number) => {
+      const v = videoRef.current
+      if (!v || !Number.isFinite(v.duration)) return
+      v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta))
+      flashHud(delta > 0 ? `+${delta}s` : `${delta}s`)
+    },
+    [flashHud],
+  )
+
+  const toggleMute = useCallback(() => {
+    const v = videoRef.current
+    if (!v) return
+    v.muted = !v.muted
+    setIsMuted(v.muted)
+    flashHud(v.muted ? 'Đã tắt tiếng' : `Âm lượng ${Math.round(v.volume * 100)}%`)
+  }, [flashHud])
+
+  const changeVolume = useCallback(
+    (nextVol: number) => {
+      const v = videoRef.current
+      if (!v) return
+      const clamped = Math.max(0, Math.min(1, nextVol))
+      v.volume = clamped
+      v.muted = clamped === 0
+      setVolume(clamped)
+      setIsMuted(clamped === 0)
+    },
+    [],
+  )
+
+  const toggleFullscreen = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {})
+    } else {
+      el.requestFullscreen().catch(() => {})
+    }
+  }, [])
+
+  const togglePiP = useCallback(() => {
+    const v = videoRef.current
+    if (!v || !document.pictureInPictureEnabled) return
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch(() => {})
+    } else {
+      v.requestPictureInPicture().catch(() => {})
+    }
+  }, [])
+
+  const setQuality = (levelIndex: number) => {
+    if (hlsRef.current) {
+      hlsRef.current.currentLevel = levelIndex
+    }
+    setCurrentLevel(levelIndex)
+    setShowSettings(false)
+    flashHud(levelIndex === -1 ? 'Chất lượng: Tự động' : `Chất lượng: ${levels.find((l) => l.index === levelIndex)?.label ?? ''}`)
+  }
+
+  const setSpeed = (rate: number) => {
+    const v = videoRef.current
+    if (v) v.playbackRate = rate
+    setPlaybackRate(rate)
+    setShowSettings(false)
+    flashHud(`Tốc độ ${rate}x`)
+  }
+
+  // Keyboard shortcuts (cinema ergonomics)
+  useEffect(() => {
+    if (mode !== 'hls') return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      switch (e.key.toLowerCase()) {
+        case ' ':
+        case 'k':
+          e.preventDefault()
+          togglePlay()
+          break
+        case 'arrowright':
+        case 'l':
+          e.preventDefault()
+          seekBy(10)
+          break
+        case 'arrowleft':
+        case 'j':
+          e.preventDefault()
+          seekBy(-10)
+          break
+        case 'arrowup':
+          e.preventDefault()
+          changeVolume(volume + 0.1)
+          flashHud(`Âm lượng ${Math.round(Math.min(1, volume + 0.1) * 100)}%`)
+          break
+        case 'arrowdown':
+          e.preventDefault()
+          changeVolume(volume - 0.1)
+          flashHud(`Âm lượng ${Math.round(Math.max(0, volume - 0.1) * 100)}%`)
+          break
+        case 'm':
+          e.preventDefault()
+          toggleMute()
+          break
+        case 'f':
+          e.preventDefault()
+          toggleFullscreen()
+          break
+        case 'p':
+          e.preventDefault()
+          togglePiP()
+          break
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mode, togglePlay, seekBy, changeVolume, volume, toggleMute, toggleFullscreen, togglePiP, flashHud])
+
+  const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0
+  const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0
+
+  return (
+    <div className="space-y-2.5">
+      {/* Player Stage */}
+      <div
+        ref={containerRef}
+        onMouseMove={scheduleHideControls}
+        onMouseLeave={() => isPlaying && !showSettings && setShowControls(false)}
+        className={`relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none ${
+          mode === 'hls' && !showControls && isPlaying ? 'cursor-none' : ''
+        }`}
+      >
+        {mode === 'embed' && episode.embedUrl ? (
+          <div className="relative h-full w-full">
+            {embedLoading && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#07080c]/85 backdrop-blur-sm">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-sky-400/25 border-t-sky-400" />
+                <p className="text-xs font-medium text-slate-300">
+                  Đang kết nối {serverName}...
+                </p>
+              </div>
+            )}
+            <iframe
+              key={`${episode.embedUrl}-${iframeSandbox ? 'sb' : 'open'}`}
+              src={episode.embedUrl}
+              title={episode.name}
+              sandbox={
+                iframeSandbox
+                  ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+                  : undefined
+              }
+              allowFullScreen
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              referrerPolicy="no-referrer"
+              onLoad={() => {
+                clearEmbedWatchdog()
+                setEmbedLoading(false)
+                recordServerLoadTime(serverName, performance.now() - embedStartTimeRef.current)
+              }}
+              onError={() => {
+                clearEmbedWatchdog()
+                setEmbedLoading(false)
+                if (autoSwitchEnabled && canSwitchServer) {
+                  onAutoSwitchRef.current?.(`${serverName} lỗi kết nối`)
+                }
+              }}
+              className="h-full w-full border-0"
+            />
+          </div>
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              poster={poster}
+              playsInline
+              preload="metadata"
+              onClick={togglePlay}
+              onDoubleClick={toggleFullscreen}
+              onPlay={() => {
+                setIsPlaying(true)
+                setIsBuffering(false)
+              }}
+              onPause={() => setIsPlaying(false)}
+              onWaiting={() => setIsBuffering(true)}
+              onPlaying={() => setIsBuffering(false)}
+              onCanPlay={() => setIsBuffering(false)}
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget
+                setDuration(v.duration || 0)
+              }}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget
+                setCurrentTime(v.currentTime)
+                if (v.buffered.length > 0) {
+                  setBufferedEnd(v.buffered.end(v.buffered.length - 1))
+                }
+                const now = Date.now()
+                if (onProgress && v.duration > 0 && now - lastSavedRef.current > 4000) {
+                  lastSavedRef.current = now
+                  onProgress(v.currentTime, v.duration)
+                }
+              }}
+              onEnded={() => {
+                setIsPlaying(false)
+                if (hasNextEpisode && onNextEpisode) {
+                  setNextCountdown(5)
+                }
+              }}
+              className="h-full w-full object-contain bg-black"
+            />
+
+            {/* Buffering Spinner */}
+            {isBuffering && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
+                <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+              </div>
+            )}
+
+            {/* Center Play Button when paused */}
+            {!isPlaying && !isBuffering && nextCountdown === null && (
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label="Phát phim"
+                className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition hover:scale-105 hover:bg-white/25"
+              >
+                <Play className="h-7 w-7 translate-x-0.5 fill-white" />
+              </button>
+            )}
+
+            {/* Transient HUD Feedback */}
+            {hudMessage && (
+              <div className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md ring-1 ring-white/10">
+                {hudMessage}
+              </div>
+            )}
+
+            {/* Auto-Next Episode Overlay */}
+            {nextCountdown !== null && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-sm">
+                <p className="text-sm text-zinc-300">
+                  Tự động chuyển tập tiếp theo sau <span className="font-semibold text-white">{nextCountdown}s</span>
+                </p>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNextCountdown(null)
+                      onNextEpisode?.()
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-zinc-200"
+                  >
+                    <SkipForward className="h-4 w-4" />
+                    Xem tập tiếp theo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNextCountdown(null)}
+                    className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-white/20"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Bottom Controls Gradient */}
+            <div
+              className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pt-10 pb-3 transition-opacity duration-200 sm:px-4 ${
+                showControls || !isPlaying ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              {/* Seek Bar */}
+              <div
+                className="group relative mb-2.5 flex h-4 cursor-pointer items-center"
+                onClick={(e) => {
+                  const v = videoRef.current
+                  if (!v || !duration) return
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+                  v.currentTime = ratio * duration
+                }}
+              >
+                <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-all group-hover:h-1.5">
+                  <div
+                    className="absolute inset-y-0 left-0 bg-white/35"
+                    style={{ width: `${Math.min(100, bufferedPct)}%` }}
+                  />
+                  <div
+                    className="absolute inset-y-0 left-0 bg-amber-400"
+                    style={{ width: `${Math.min(100, progressPct)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Control Row */}
+              <div className="flex items-center justify-between gap-2 text-zinc-200">
+                <div className="flex items-center gap-1 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    title={isPlaying ? 'Tạm dừng (Space)' : 'Phát (Space)'}
+                    className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                  >
+                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => seekBy(-10)}
+                    title="Lùi 10 giây (←)"
+                    className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => seekBy(10)}
+                    title="Tua 10 giây (→)"
+                    className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-4 w-4" />
+                  </button>
+
+                  {hasNextEpisode && onNextEpisode && (
+                    <button
+                      type="button"
+                      onClick={onNextEpisode}
+                      title="Tập tiếp theo"
+                      className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <SkipForward className="h-4 w-4" />
+                    </button>
+                  )}
+
+                  {/* Volume */}
+                  <div className="hidden items-center gap-1.5 sm:flex">
+                    <button
+                      type="button"
+                      onClick={toggleMute}
+                      title="Tắt/Bật tiếng (M)"
+                      className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                    >
+                      {isMuted || volume === 0 ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={isMuted ? 0 : volume}
+                      onChange={(e) => changeVolume(parseFloat(e.target.value))}
+                      aria-label="Âm lượng"
+                      className="h-1 w-16 cursor-pointer accent-white"
+                    />
+                  </div>
+
+                  {/* Time */}
+                  <span className="ml-1 text-xs tabular-nums text-zinc-300">
+                    {formatTime(currentTime)} <span className="text-zinc-500">/</span> {formatTime(duration)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 sm:gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => seekBy(85)}
+                    title="Bỏ qua đoạn giới thiệu (+85s)"
+                    className="hidden items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/20 hover:text-white sm:inline-flex"
+                  >
+                    <FastForward className="h-3 w-3" />
+                    +85s
+                  </button>
+
+                  {/* Settings Popover */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowSettings((s) => !s)}
+                      title="Chất lượng & Tốc độ"
+                      className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <Settings className="h-4 w-4" />
+                    </button>
+
+                    {showSettings && (
+                      <div className="absolute right-0 bottom-10 z-20 w-52 rounded-xl border border-white/10 bg-zinc-950/95 p-3 text-xs shadow-2xl backdrop-blur-xl">
+                        <div className="mb-2.5">
+                          <p className="mb-1.5 font-medium text-zinc-400">Tốc độ phát</p>
+                          <div className="grid grid-cols-5 gap-1">
+                            {SPEEDS.map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => setSpeed(s)}
+                                className={`rounded-md py-1 text-center transition ${
+                                  playbackRate === s
+                                    ? 'bg-white font-semibold text-black'
+                                    : 'bg-white/5 text-zinc-300 hover:bg-white/15'
+                                }`}
+                              >
+                                {s}x
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {levels.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 font-medium text-zinc-400">Chất lượng</p>
+                            <div className="flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setQuality(-1)}
+                                className={`rounded-md px-2 py-1 transition ${
+                                  currentLevel === -1
+                                    ? 'bg-white font-semibold text-black'
+                                    : 'bg-white/5 text-zinc-300 hover:bg-white/15'
+                                }`}
+                              >
+                                Tự động
+                              </button>
+                              {levels.map((lvl) => (
+                                <button
+                                  key={lvl.index}
+                                  type="button"
+                                  onClick={() => setQuality(lvl.index)}
+                                  className={`rounded-md px-2 py-1 transition ${
+                                    currentLevel === lvl.index
+                                      ? 'bg-white font-semibold text-black'
+                                      : 'bg-white/5 text-zinc-300 hover:bg-white/15'
+                                  }`}
+                                >
+                                  {lvl.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {typeof document !== 'undefined' && document.pictureInPictureEnabled && (
+                    <button
+                      type="button"
+                      onClick={togglePiP}
+                      title="Hình trong hình (P)"
+                      className="hidden rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white sm:inline-flex"
+                    >
+                      <PictureInPicture2 className="h-4 w-4" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    title="Toàn màn hình (F)"
+                    className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                  >
+                    {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Clean Player Control Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center gap-2">
+          {canPlayHls && canPlayEmbed && (
+            <div className="inline-flex rounded-lg bg-white/[0.06] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setFallbackNotice(null)
+                  setMode('hls')
+                }}
+                className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
+                  mode === 'hls' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                HLS Trực tiếp
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('embed')}
+                className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
+                  mode === 'embed' ? 'bg-amber-400 text-[#0b0c10]' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Embed
+              </button>
+            </div>
+          )}
+
+          {mode === 'hls' ? (
+            <button
+              type="button"
+              onClick={() => setHlsAdBlock((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                hlsAdBlock
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+              }`}
+            >
+              {hlsAdBlock ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
+              <span>
+                {hlsAdBlock
+                  ? blockedAdSegments > 0
+                    ? `Chặn QC (${blockedAdSegments})`
+                    : 'Chặn QC: Bật'
+                  : 'Chặn QC: Tắt'}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIframeSandbox((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                iframeSandbox
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+              }`}
+            >
+              {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
+              <span>{iframeSandbox ? 'Sandbox: Bật' : 'Sandbox: Tắt'}</span>
+            </button>
+          )}
+
+          {canSwitchServer && (
+            <>
+              {onManualNextServer && (
+                <button
+                  type="button"
+                  onClick={onManualNextServer}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-[11px] font-bold text-[#0b0c10] transition hover:bg-amber-300"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Đổi server nhanh
+                </button>
+              )}
+
+              {onToggleAutoSwitch && (
+                <button
+                  type="button"
+                  onClick={onToggleAutoSwitch}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                    autoSwitchEnabled
+                      ? 'bg-amber-400/15 text-amber-300'
+                      : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Zap className="h-3 w-3" />
+                  {autoSwitchEnabled ? 'Tự chuyển: Bật' : 'Tự chuyển: Tắt'}
+                </button>
+              )}
+            </>
+          )}
+
+          {fallbackNotice && <span className="font-medium text-amber-300">{fallbackNotice}</span>}
+        </div>
+
+        {mode === 'hls' && (
+          <p className="hidden text-[11px] text-zinc-500 md:block">
+            <span className="text-zinc-300">Space</span> Phát/Dừng ·{' '}
+            <span className="text-zinc-300">←/→</span> Tua 10s ·{' '}
+            <span className="text-zinc-300">F</span> Toàn màn hình
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
