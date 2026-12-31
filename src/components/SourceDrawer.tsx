@@ -64,12 +64,13 @@ export function SourceDrawer({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="modal-enter max-h-[86vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[#14161e] p-6 text-zinc-100 shadow-2xl"
+        className="modal-enter max-h-[86svh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#14161e] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-zinc-100 shadow-2xl sm:rounded-2xl sm:p-6"
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-white">Nguồn API Phim</h2>

@@ -406,7 +406,7 @@ export default function WatchView({
   ]
 
   return (
-    <div className="screen-transition min-h-screen pt-16 pb-20">
+    <div className="fade-only min-h-screen pt-14 pb-24 sm:pt-16 lg:pb-20">
       {lightsOut && (
         <div
           onClick={() => setLightsOut(false)}
@@ -414,8 +414,8 @@ export default function WatchView({
         />
       )}
 
-      {/* Full-Bleed Dark Cinema Theater Band */}
-      <div className="relative border-b border-white/[0.06] bg-[#06070a] py-6">
+      {/* Full-Bleed Dark Cinema Theater Band (Edge-to-edge on mobile!) */}
+      <div className="relative border-b border-white/[0.06] bg-[#06070a] py-3 sm:py-6">
         {!lightsOut && (movie.thumbUrl || movie.posterUrl) && (
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <img
@@ -518,8 +518,8 @@ export default function WatchView({
             </div>
           )}
 
-          {/* Video Player */}
-          <div className={lightsOut ? 'relative z-40' : ''}>
+          {/* Video Player (Edge-to-edge on mobile for maximum screen size) */}
+          <div className={`-mx-4 sm:mx-0 ${lightsOut ? 'relative z-40' : ''}`}>
             {currentEpisode ? (
               <VideoPlayer
                 episode={currentEpisode}
@@ -562,8 +562,8 @@ export default function WatchView({
           {/* Clean Horizontal Server Strip */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-semibold text-zinc-400">
+              <div className="no-scrollbar flex flex-1 items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                <span className="inline-flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-zinc-400">
                   <Server className="h-3.5 w-3.5 text-emerald-400" />
                   Server:
                 </span>
@@ -579,7 +579,7 @@ export default function WatchView({
                         const matching = srv.items.find((ep) => ep.slug === episodeSlug)
                         if (!matching && srv.items[0]) setEpisodeSlug(srv.items[0].slug)
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                         active
                           ? 'bg-emerald-400 text-[#06140f]'
                           : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
@@ -688,7 +688,7 @@ export default function WatchView({
                 )}
               </div>
 
-              <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6 md:grid-cols-8">
+              <div className="grid max-h-60 grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6 md:grid-cols-8">
                 {filteredEpisodes.map((ep) => {
                   const active = ep.slug === currentEpisode?.slug
                   return (
@@ -696,7 +696,7 @@ export default function WatchView({
                       key={ep.slug}
                       type="button"
                       onClick={() => handleSelectEpisode(ep.slug)}
-                      className={`truncate rounded-lg px-2 py-2 text-center text-xs font-bold transition ${
+                      className={`min-h-[42px] truncate rounded-xl px-2 py-2.5 text-center text-xs font-bold transition ${
                         active
                           ? 'bg-emerald-400 text-[#06140f]'
                           : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
@@ -780,7 +780,7 @@ export default function WatchView({
                 <span className="text-xs text-zinc-500">Bấm để tìm phim khác</span>
               </div>
 
-              <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
+              <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
                 {castAndCrew.slice(0, 20).map((person) => {
                   const avatarUrl = personAvatars[person.name]
                   const isBroken = brokenAvatars[person.name]

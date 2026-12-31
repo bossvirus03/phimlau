@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Film,
   Layers,
   Play,
@@ -493,7 +494,7 @@ export default function App() {
             : 'bg-gradient-to-b from-[#0b0c10]/90 via-[#0b0c10]/40 to-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-8">
           <div className="flex items-center gap-7">
             <button
               type="button"
@@ -562,10 +563,10 @@ export default function App() {
                 refreshLibrary()
                 setLibraryOpen(true)
               }}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
+              className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15 lg:inline-flex"
             >
               <Bookmark className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Tủ phim</span>
+              <span>Tủ phim</span>
               {libraryCount > 0 && (
                 <span className="rounded-md bg-emerald-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#06140f]">
                   {libraryCount}
@@ -576,7 +577,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSourceDrawerOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15"
+              className="hidden h-9 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 text-xs font-bold text-zinc-100 backdrop-blur-md transition hover:bg-white/15 lg:inline-flex"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -623,93 +624,66 @@ export default function App() {
         </Suspense>
       ) : (
         <div key="home" className="screen-transition">
-          {/* 100VH FULL-SCREEN CINEMA HERO WITH SCROLL PARALLAX */}
+          {/* HERO BANNER: Crisp 16:9 zero-zoom banner on mobile · Full-screen 100vh parallax hero on desktop */}
           {showHero && (
-            <section className="relative h-screen min-h-[640px] w-full overflow-hidden">
-              {featuredMovie ? (
-                <>
-                  <img
-                    key={featuredMovie.slug}
-                    src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
-                    alt={featuredMovie.name}
-                    referrerPolicy="no-referrer"
-                    style={{
-                      transform: `translate3d(0, ${heroParallaxY}px, 0) scale(${1 + scrollY * 0.00018})`,
-                    }}
-                    className="hero-fade h-full w-full object-cover object-center will-change-transform"
-                  />
+            <>
+              {/* Mobile Hero (< 640px): exact 16:9 framing so banner is never over-zoomed */}
+              <section className="relative w-full overflow-hidden pt-14 sm:hidden">
+                {featuredMovie ? (
+                  <div className="relative">
+                    {/* Crisp 16:9 landscape banner — 0% zoom distortion */}
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#0e1116]">
+                      <img
+                        key={`${featuredMovie.slug}-mobile`}
+                        src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
+                        alt={featuredMovie.name}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover object-center"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/60 to-transparent" />
+                    </div>
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/45 to-transparent" />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c10]/95 via-[#0b0c10]/45 to-transparent" />
-
-                  <div
-                    style={{
-                      transform: `translate3d(0, -${heroContentY}px, 0)`,
-                      opacity: heroContentOpacity,
-                    }}
-                    className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-4 pb-16 will-change-transform sm:px-8 sm:pb-20 lg:flex-row lg:items-end"
-                  >
-                    <div key={featuredMovie.slug} className="screen-transition max-w-2xl space-y-5">
-                      <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                    {/* Compact Info & Controls directly below banner */}
+                    <div className="relative z-10 -mt-5 space-y-3.5 px-4 pb-4">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
                         {featuredMovie.tmdbScore && (
-                          <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-2.5 py-1 text-[#06140f] font-extrabold">
-                            <Star className="h-3.5 w-3.5 fill-[#06140f]" />
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-2 py-0.5 font-extrabold text-[#06140f]">
+                            <Star className="h-3 w-3 fill-[#06140f]" />
                             {featuredMovie.tmdbScore.toFixed(1)}
                           </span>
                         )}
                         {featuredMovie.quality && (
-                          <span className="rounded-xl bg-white/15 px-2.5 py-1 text-white backdrop-blur-md">
+                          <span className="rounded-lg bg-white/12 px-2 py-0.5 text-white">
                             {featuredMovie.quality}
                           </span>
                         )}
                         {featuredMovie.year && (
-                          <span className="text-zinc-200">{featuredMovie.year}</span>
+                          <span className="text-zinc-300">{featuredMovie.year}</span>
                         )}
                         {featuredMovie.lang && (
-                          <span className="text-zinc-300">· {featuredMovie.lang}</span>
+                          <span className="text-zinc-400">· {featuredMovie.lang}</span>
                         )}
                         {featuredMovie.episodeCurrent && (
                           <span className="text-emerald-300">· {featuredMovie.episodeCurrent}</span>
                         )}
                       </div>
 
-                      <div className="space-y-1.5">
-                        <h1 className="text-4xl font-black leading-[1.08] tracking-tight text-white drop-shadow-md sm:text-5xl lg:text-6xl">
+                      <div className="space-y-0.5">
+                        <h1 className="text-2xl font-black leading-tight tracking-tight text-white">
                           {featuredMovie.name}
                         </h1>
                         {featuredMovie.originName && (
-                          <p className="text-base font-semibold text-zinc-300/85">
+                          <p className="truncate text-xs font-semibold text-zinc-400">
                             {featuredMovie.originName}
                           </p>
                         )}
                       </div>
 
-                      {featuredMovie.categories && featuredMovie.categories.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {featuredMovie.categories.slice(0, 4).map((c) => (
-                            <button
-                              key={c.slug}
-                              type="button"
-                              onClick={() => {
-                                setSelectedGenre(c.slug)
-                                setPage(1)
-                              }}
-                              className="rounded-xl bg-white/10 px-3.5 py-1 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:bg-emerald-400 hover:text-[#06140f]"
-                            >
-                              {c.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <div className="flex items-center gap-2.5 pt-0.5">
                         <button
                           type="button"
                           onClick={() => openMovie(featuredMovie)}
-                          onMouseEnter={() =>
-                            prefetchMovieDetail(activeProvider, featuredMovie.slug)
-                          }
-                          className="inline-flex h-12 items-center gap-2.5 rounded-2xl bg-emerald-400 px-8 text-sm font-extrabold text-[#06140f] shadow-[0_12px_36px_rgba(52,211,153,0.4)] transition hover:scale-[1.03] hover:bg-emerald-300"
+                          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-extrabold text-[#06140f] shadow-[0_8px_24px_rgba(52,211,153,0.3)] active:scale-[0.98]"
                         >
                           <Play className="h-4 w-4 fill-[#06140f]" />
                           Xem Ngay
@@ -721,7 +695,7 @@ export default function App() {
                             const { favorites: next } = toggleFavoriteMovie(featuredMovie)
                             setFavorites(next)
                           }}
-                          className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white/12 px-6 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/20"
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-4 text-xs font-bold text-white active:scale-[0.98]"
                         >
                           {isFavoriteMovie(featuredMovie.slug, featuredMovie.providerId) ? (
                             <>
@@ -731,56 +705,201 @@ export default function App() {
                           ) : (
                             <>
                               <Plus className="h-4 w-4" />
-                              Lưu phim
+                              Lưu
                             </>
                           )}
                         </button>
                       </div>
+
+                      {heroMovies.length > 1 && (
+                        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pt-1">
+                          {heroMovies.map((hm, idx) => (
+                            <button
+                              key={hm.slug}
+                              type="button"
+                              onClick={() => setHeroIndex(idx)}
+                              title={hm.name}
+                              className={`relative h-16 w-11 shrink-0 overflow-hidden rounded-lg transition-all ${
+                                idx === heroIndex
+                                  ? 'ring-2 ring-emerald-400 shadow-[0_6px_18px_rgba(16,185,129,0.4)]'
+                                  : 'opacity-50 ring-1 ring-white/15'
+                              }`}
+                            >
+                              <img
+                                src={hm.posterUrl}
+                                alt={hm.name}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="skeleton-shimmer aspect-video w-full" />
+                )}
+              </section>
+
+              {/* Desktop / Tablet Full-Screen 100vh Parallax Hero (>= 640px) */}
+              <section className="relative hidden h-screen min-h-[640px] w-full overflow-hidden sm:block">
+                {featuredMovie ? (
+                  <>
+                    <img
+                      key={`${featuredMovie.slug}-desktop`}
+                      src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
+                      alt={featuredMovie.name}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        transform: `translate3d(0, ${heroParallaxY}px, 0) scale(${1 + scrollY * 0.00018})`,
+                      }}
+                      className="hero-fade h-full w-full object-cover object-center will-change-transform"
+                    />
+
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/45 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c10]/95 via-[#0b0c10]/45 to-transparent" />
+
+                    <div
+                      style={{
+                        transform: `translate3d(0, -${heroContentY}px, 0)`,
+                        opacity: heroContentOpacity,
+                      }}
+                      className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-8 pb-20 will-change-transform lg:flex-row lg:items-end"
+                    >
+                      <div key={featuredMovie.slug} className="screen-transition max-w-2xl space-y-5">
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                          {featuredMovie.tmdbScore && (
+                            <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-2.5 py-1 font-extrabold text-[#06140f]">
+                              <Star className="h-3.5 w-3.5 fill-[#06140f]" />
+                              {featuredMovie.tmdbScore.toFixed(1)}
+                            </span>
+                          )}
+                          {featuredMovie.quality && (
+                            <span className="rounded-xl bg-white/15 px-2.5 py-1 text-white backdrop-blur-md">
+                              {featuredMovie.quality}
+                            </span>
+                          )}
+                          {featuredMovie.year && (
+                            <span className="text-zinc-200">{featuredMovie.year}</span>
+                          )}
+                          {featuredMovie.lang && (
+                            <span className="text-zinc-300">· {featuredMovie.lang}</span>
+                          )}
+                          {featuredMovie.episodeCurrent && (
+                            <span className="text-emerald-300">· {featuredMovie.episodeCurrent}</span>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <h1 className="text-5xl font-black leading-[1.08] tracking-tight text-white drop-shadow-md lg:text-6xl">
+                            {featuredMovie.name}
+                          </h1>
+                          {featuredMovie.originName && (
+                            <p className="text-base font-semibold text-zinc-300/85">
+                              {featuredMovie.originName}
+                            </p>
+                          )}
+                        </div>
+
+                        {featuredMovie.categories && featuredMovie.categories.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {featuredMovie.categories.slice(0, 4).map((c) => (
+                              <button
+                                key={c.slug}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedGenre(c.slug)
+                                  setPage(1)
+                                }}
+                                className="rounded-xl bg-white/10 px-3.5 py-1 text-xs font-semibold text-zinc-100 backdrop-blur-md transition hover:bg-emerald-400 hover:text-[#06140f]"
+                              >
+                                {c.name}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => openMovie(featuredMovie)}
+                            onMouseEnter={() =>
+                              prefetchMovieDetail(activeProvider, featuredMovie.slug)
+                            }
+                            className="inline-flex h-12 items-center gap-2.5 rounded-2xl bg-emerald-400 px-8 text-sm font-extrabold text-[#06140f] shadow-[0_12px_36px_rgba(52,211,153,0.4)] transition hover:scale-[1.03] hover:bg-emerald-300"
+                          >
+                            <Play className="h-4 w-4 fill-[#06140f]" />
+                            Xem Ngay
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const { favorites: next } = toggleFavoriteMovie(featuredMovie)
+                              setFavorites(next)
+                            }}
+                            className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white/12 px-6 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/20"
+                          >
+                            {isFavoriteMovie(featuredMovie.slug, featuredMovie.providerId) ? (
+                              <>
+                                <BookmarkCheck className="h-4 w-4 text-emerald-400" />
+                                Đã lưu
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="h-4 w-4" />
+                                Lưu phim
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Floating Mini-Poster Rail */}
+                      {heroMovies.length > 1 && (
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {heroMovies.map((hm, idx) => (
+                            <button
+                              key={hm.slug}
+                              type="button"
+                              onClick={() => setHeroIndex(idx)}
+                              title={hm.name}
+                              className={`relative h-24 w-16 overflow-hidden rounded-xl transition-all duration-300 ${
+                                idx === heroIndex
+                                  ? 'scale-108 ring-2 ring-emerald-400 shadow-[0_10px_30px_rgba(16,185,129,0.45)]'
+                                  : 'opacity-50 ring-1 ring-white/15 hover:opacity-90'
+                              }`}
+                            >
+                              <img
+                                src={hm.posterUrl}
+                                alt={hm.name}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    {/* Floating Mini-Poster Rail */}
-                    {heroMovies.length > 1 && (
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        {heroMovies.map((hm, idx) => (
-                          <button
-                            key={hm.slug}
-                            type="button"
-                            onClick={() => setHeroIndex(idx)}
-                            title={hm.name}
-                            className={`relative h-20 w-14 overflow-hidden rounded-xl transition-all duration-300 sm:h-24 sm:w-16 ${
-                              idx === heroIndex
-                                ? 'scale-108 ring-2 ring-emerald-400 shadow-[0_10px_30px_rgba(16,185,129,0.45)]'
-                                : 'opacity-50 ring-1 ring-white/15 hover:opacity-90'
-                            }`}
-                          >
-                            <img
-                              src={hm.posterUrl}
-                              alt={hm.name}
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Animated Scroll-Down Cue (fades out once scrolling begins) */}
-                  <button
-                    type="button"
-                    onClick={() => window.scrollTo({ top: window.innerHeight - 64, behavior: 'smooth' })}
-                    className={`animate-float-cue absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1 text-[11px] font-bold text-zinc-200 backdrop-blur-md transition-opacity duration-300 hover:bg-emerald-400 hover:text-[#06140f] ${
-                      scrollY > 80 ? 'pointer-events-none opacity-0' : 'opacity-85'
-                    }`}
-                  >
-                    <span>Cuộn để khám phá</span>
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                </>
-              ) : (
-                <div className="skeleton-shimmer h-full w-full" />
-              )}
-            </section>
+                    {/* Animated Scroll-Down Cue */}
+                    <button
+                      type="button"
+                      onClick={() => window.scrollTo({ top: window.innerHeight - 64, behavior: 'smooth' })}
+                      className={`animate-float-cue absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1 text-[11px] font-bold text-zinc-200 backdrop-blur-md transition-opacity duration-300 hover:bg-emerald-400 hover:text-[#06140f] ${
+                        scrollY > 80 ? 'pointer-events-none opacity-0' : 'opacity-85'
+                      }`}
+                    >
+                      <span>Cuộn để khám phá</span>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="skeleton-shimmer h-full w-full" />
+                )}
+              </section>
+            </>
           )}
 
           {/* Main Content below full-screen Hero */}
@@ -832,7 +951,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
+                <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
                   {history.slice(0, 10).map((item) => {
                     const pct =
                       item.duration > 0
@@ -1089,8 +1208,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Minimalist Cinema Footer */}
-      <footer className="border-t border-white/[0.06] bg-[#08090d]">
+      {/* Minimalist Cinema Footer (with bottom clearance for mobile thumb bar) */}
+      <footer className="border-t border-white/[0.06] bg-[#08090d] pb-20 lg:pb-0">
         <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-8">
           <div className="space-y-2">
             <BrandLogo />
@@ -1129,6 +1248,90 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* MOBILE THUMB-ZONE BOTTOM TAB BAR (Effortless One-Handed Navigation) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0c10]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden">
+        <div className="grid h-15 grid-cols-4 items-center px-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('')
+              setDebouncedQuery('')
+              setSearchMode('title')
+              setSelectedGenre('')
+              setCategory('moi-cap-nhat')
+              setPage(1)
+              goHome()
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10.5px] font-bold transition ${
+              !watchRoute && !debouncedQuery && !libraryOpen && !sourceDrawerOpen
+                ? 'text-emerald-400'
+                : 'text-zinc-400'
+            }`}
+          >
+            <Compass className="h-5 w-5" />
+            <span>Khám phá</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen(true)
+              window.setTimeout(() => searchInputRef.current?.focus(), 30)
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10.5px] font-bold transition ${
+              searchOpen || debouncedQuery ? 'text-emerald-400' : 'text-zinc-400'
+            }`}
+          >
+            <Search className="h-5 w-5" />
+            <span>Tìm kiếm</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              refreshLibrary()
+              setLibraryOpen(true)
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 py-1 text-[10.5px] font-bold transition ${
+              libraryOpen ? 'text-emerald-400' : 'text-zinc-400'
+            }`}
+          >
+            <span className="relative">
+              <Bookmark className="h-5 w-5" />
+              {libraryCount > 0 && (
+                <span className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-400 px-1 text-[9px] font-extrabold text-[#06140f]">
+                  {libraryCount}
+                </span>
+              )}
+            </span>
+            <span>Tủ phim</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSourceDrawerOpen(true)}
+            className={`relative flex flex-col items-center justify-center gap-1 py-1 text-[10.5px] font-bold transition ${
+              sourceDrawerOpen ? 'text-emerald-400' : 'text-zinc-400'
+            }`}
+          >
+            <span className="relative">
+              <Radio className="h-5 w-5" />
+              <span
+                className={`absolute -top-0.5 -right-1 h-2 w-2 rounded-full ${
+                  activeHealth?.status === 'online'
+                    ? 'bg-emerald-400'
+                    : activeHealth?.status === 'offline'
+                      ? 'bg-rose-500'
+                      : 'bg-emerald-300 animate-pulse'
+                }`}
+              />
+            </span>
+            <span>{totalActiveSources} nguồn</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Search Spotlight Modal */}
       {searchOpen && (

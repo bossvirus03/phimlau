@@ -118,6 +118,7 @@ export function VideoPlayer({
   const [currentLevel, setCurrentLevel] = useState<number>(-1)
   const [hudMessage, setHudMessage] = useState<string | null>(null)
   const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+  const lastTapRef = useRef<{ time: number; x: number }>({ time: 0, x: 0 })
 
   const flashHud = useCallback((msg: string) => {
     setHudMessage(msg)
@@ -505,12 +506,12 @@ export function VideoPlayer({
         ref={containerRef}
         onMouseMove={scheduleHideControls}
         onMouseLeave={() => isPlaying && !showSettings && setShowControls(false)}
-        className={`relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none ${
+        className={`relative aspect-video w-full overflow-hidden rounded-none bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none sm:rounded-xl ${
           mode === 'hls' && !showControls && isPlaying ? 'cursor-none' : ''
         }`}
       >
         {mode === 'embed' && episode.embedUrl ? (
-          <div className="relative h-full w-full">
+          <div className="absolute inset-0 h-full w-full">
             {embedLoading && (
               <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#07080c]/85 backdrop-blur-sm">
                 <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400" />
@@ -523,6 +524,9 @@ export function VideoPlayer({
               key={`${episode.embedUrl}-${iframeSandbox ? 'sb' : 'open'}`}
               src={episode.embedUrl}
               title={episode.name}
+              width="100%"
+              height="100%"
+              style={{ width: '100%', height: '100%', border: 0 }}
               sandbox={
                 iframeSandbox
                   ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
@@ -543,7 +547,7 @@ export function VideoPlayer({
                   onAutoSwitchRef.current?.(`${serverName} lỗi kết nối`)
                 }
               }}
-              className="h-full w-full border-0"
+              className="absolute inset-0 block h-full w-full border-0"
             />
           </div>
         ) : (
@@ -555,6 +559,26 @@ export function VideoPlayer({
               preload="metadata"
               onClick={togglePlay}
               onDoubleClick={toggleFullscreen}
+              onTouchEnd={(e) => {
+                const touch = e.changedTouches[0]
+                if (!touch) return
+                const now = Date.now()
+                const rect = e.currentTarget.getBoundingClientRect()
+                const relX = (touch.clientX - rect.left) / rect.width
+                if (now - lastTapRef.current.time < 280 && Math.abs(touch.clientX - lastTapRef.current.x) < 90) {
+                  e.preventDefault()
+                  if (relX < 0.38) {
+                    seekBy(-10)
+                  } else if (relX > 0.62) {
+                    seekBy(10)
+                  } else {
+                    togglePlay()
+                  }
+                  lastTapRef.current = { time: 0, x: 0 }
+                } else {
+                  lastTapRef.current = { time: now, x: touch.clientX }
+                }
+              }}
               onPlay={() => {
                 setIsPlaying(true)
                 setIsBuffering(false)
@@ -585,7 +609,7 @@ export function VideoPlayer({
                   setNextCountdown(5)
                 }
               }}
-              className="h-full w-full object-contain bg-black"
+              className="absolute inset-0 h-full w-full bg-black object-contain"
             />
 
             {/* Buffering Spinner */}
@@ -852,7 +876,7 @@ export function VideoPlayer({
       </div>
 
       {/* Clean Player Control Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 text-xs text-zinc-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-1 text-xs text-zinc-400 sm:px-0">
         <div className="flex flex-wrap items-center gap-2">
           {canPlayHls && canPlayEmbed && (
             <div className="inline-flex rounded-lg bg-white/[0.06] p-0.5">

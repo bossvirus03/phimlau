@@ -5,12 +5,19 @@
     color-scheme: dark;
     scroll-behavior: smooth;
     font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     background-color: #0b0c10;
     color: #f4f4f6;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
   }
 }
 
@@ -29,12 +36,25 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .screen-transition {
-  animation: screenEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: screenEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes fadeOnly {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.fade-only {
+  animation: fadeOnly 0.28s ease-out backwards;
 }
 
 @keyframes heroFade {
