@@ -50,11 +50,13 @@ import {
   getFavorites,
   getPreferredProviderId,
   getWatchHistory,
+  getZeroAdOnly,
   isFavoriteMovie,
   removeWatchProgress,
   saveCustomProviders,
   saveDisabledEmbedIds,
   savePreferredProviderId,
+  saveZeroAdOnly,
   toggleFavoriteMovie,
 } from './services/storage'
 import type {
@@ -143,6 +145,7 @@ export default function App() {
   const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [disabledEmbedIds, setDisabledEmbedIds] = useState<string[]>(() => getDisabledEmbedIds())
+  const [zeroAdOnly, setZeroAdOnly] = useState<boolean>(() => getZeroAdOnly())
   const { scrolled, progressBarRef } = useScrollMotion()
 
   const [watchRoute, setWatchRoute] = useState<WatchRoute | null>(() =>
@@ -444,6 +447,14 @@ export default function App() {
     })
   }
 
+  const handleToggleZeroAdOnly = () => {
+    setZeroAdOnly((prev) => {
+      const next = !prev
+      saveZeroAdOnly(next)
+      return next
+    })
+  }
+
   // Keep document title & OG meta tags synchronized with current browse/search view
   useEffect(() => {
     if (watchRoute) return
@@ -643,6 +654,7 @@ export default function App() {
             providerId={watchRoute.providerId}
             slug={watchRoute.slug}
             disabledEmbedIds={disabledEmbedIds}
+            zeroAdOnly={zeroAdOnly}
             onBack={goHome}
             onSwitchMovie={openWatchByIds}
             onSelectGenre={(genreSlug) => {
@@ -1693,6 +1705,8 @@ export default function App() {
         healthMap={healthMap}
         isProbing={isProbing}
         disabledEmbedIds={disabledEmbedIds}
+        zeroAdOnly={zeroAdOnly}
+        onToggleZeroAdOnly={handleToggleZeroAdOnly}
         onToggleEmbedSource={handleToggleEmbedSource}
         onSelectProvider={handleSelectProvider}
         onAutoSelectFastest={handleAutoSelectFastest}

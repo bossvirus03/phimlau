@@ -16,11 +16,16 @@ const AD_URL_PATTERNS = [
   /onclick/i,
   /adjump/i,
   /quangcao/i,
+  /preroll/i,
+  /midroll/i,
+  /postroll/i,
+  /\/tvc[-_/]/i,
   /\/ads?\//i,
   /\/ad[-_]/i,
   /\/banner/i,
   /\/sponsor/i,
   /\/promo\//i,
+  /(8xbet|kubet|jun88|okvip|hi88|shbet|new88|mb66|f8bet|789bet|qq88|fb88|w88|188bet|fun88|bk8|go88|sunwin|hitclub|sv388|bong88)/i,
 ]
 
 interface SegmentEntry {
@@ -33,6 +38,7 @@ interface DiscontinuityBlock {
   segments: SegmentEntry[]
   totalDuration: number
   dominantPrefix: string
+  hasKey: boolean
 }
 
 function getSegmentPrefix(urlLine: string): string {
@@ -76,13 +82,33 @@ export function stripAdsFromM3u8(manifestText: string): {
   const trailing: string[] = []
   const blocks: DiscontinuityBlock[] = []
 
-  let currentBlock: DiscontinuityBlock = { segments: [], totalDuration: 0, dominantPrefix: '' }
+  let currentBlock: DiscontinuityBlock = {
+    segments: [],
+    totalDuration: 0,
+    dominantPrefix: '',
+    hasKey: false,
+  }
   let pendingHeaders: string[] = []
   let inSegments = false
+  let inScteAd = false
 
   for (const rawLine of lines) {
     const line = rawLine.trim()
     if (!line) continue
+
+    // Strip SCTE-35 ad cue blocks (#EXT-X-CUE-OUT ... #EXT-X-CUE-IN)
+    if (line.startsWith('#EXT-X-CUE-OUT')) {
+      inScteAd = true
+      continue
+    }
+    if (line.startsWith('#EXT-X-CUE-IN')) {
+      inScteAd = false
+      pendingHeaders = []
+      continue
+    }
+    if (inScteAd || line.startsWith('#EXT-X-DATERANGE')) {
+      continue
+    }
 
     if (line === '#EXT-X-ENDLIST') {
       trailing.push(line)
@@ -92,10 +118,22 @@ export function stripAdsFromM3u8(manifestText: string): {
     if (line === '#EXT-X-DISCONTINUITY') {
       if (currentBlock.segments.length > 0) {
         blocks.push(currentBlock)
-        currentBlock = { segments: [], totalDuration: 0, dominantPrefix: '' }
+        currentBlock = { segments: [], totalDuration: 0, dominantPrefix: '', hasKey: false }
       }
       pendingHeaders = []
       inSegments = true
+      continue
+    }
+
+    if (line.startsWith('#EXT-X-KEY:')) {
+      if (!line.includes('METHOD=NONE')) {
+        currentBlock.hasKey = true
+      }
+      if (!inSegments) {
+        preamble.push(line)
+      } else {
+        pendingHeaders.push(line)
+      }
       continue
     }
 
@@ -165,6 +203,10 @@ export function stripAdsFromM3u8(manifestText: string): {
     }
   }
 
+  const mainMovieEncrypted =
+    preamble.some((l) => l.startsWith('#EXT-X-KEY:') && !l.includes('METHOD=NONE')) ||
+    blocks.some((b) => b.totalDuration > 120 && b.hasKey)
+
   let removedSegments = 0
   const keptBlocks: DiscontinuityBlock[] = []
 
@@ -183,13 +225,14 @@ export function stripAdsFromM3u8(manifestText: string): {
     const blockDuration = filteredSegs.reduce((sum, s) => sum + s.duration, 0)
 
     // Detect spliced ad discontinuity blocks:
-    // Multiple blocks exist, this block is short (<= 65s), and its URL prefix differs from main movie
+    // Multiple blocks exist, this block is short (<= 75s), and either its URL prefix differs
+    // from the main movie OR it is an unencrypted clip spliced into an encrypted movie.
     const isSplicedAdBlock =
       blocks.length > 1 &&
       blockDuration > 0 &&
-      blockDuration <= 65 &&
-      mainPrefix !== '' &&
-      block.dominantPrefix !== mainPrefix
+      blockDuration <= 75 &&
+      ((mainPrefix !== '' && block.dominantPrefix !== mainPrefix) ||
+        (mainMovieEncrypted && !block.hasKey))
 
     if (isSplicedAdBlock) {
       removedSegments += filteredSegs.length
@@ -200,6 +243,7 @@ export function stripAdsFromM3u8(manifestText: string): {
       segments: filteredSegs,
       totalDuration: blockDuration,
       dominantPrefix: block.dominantPrefix,
+      hasKey: block.hasKey,
     })
   }
 

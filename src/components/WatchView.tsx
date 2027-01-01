@@ -42,6 +42,7 @@ interface WatchViewProps {
   providerId: string
   slug: string
   disabledEmbedIds: string[]
+  zeroAdOnly?: boolean
   onBack: () => void
   onSwitchMovie: (providerId: string, slug: string) => void
   onSelectGenre: (genreSlug: string) => void
@@ -74,6 +75,7 @@ export default function WatchView({
   providerId,
   slug,
   disabledEmbedIds,
+  zeroAdOnly = false,
   onBack,
   onSwitchMovie,
   onSelectGenre,
@@ -134,14 +136,43 @@ export default function WatchView({
     }
 
     loadDetailWithFallback()
-      .then((detail) => {
+      .then(async (detail) => {
         if (cancelled) return
-        setMovie(detail)
-        setSavedFavorite(isFavoriteMovie(detail.slug, detail.providerId))
 
-        const external = buildExternalServers(detail, disabledEmbedIds)
-        const combined = orderServersZeroAdFirst(detail.episodes, external)
-        const saved = getMovieProgress(detail.slug, detail.providerId)
+        // If the current provider has NO direct HLS (.m3u8) stream, silently try pulling
+        // a clean HLS (.m3u8) stream for the same movie from another HLS-capable provider!
+        let enrichedDetail = detail
+        const hasNativeHls = detail.episodes.some(serverHasDirectHls)
+        if (!hasNativeHls) {
+          const hlsProviders = getAllProviders().filter(
+            (p) => p.id !== detail.providerId && p.supportsHls,
+          )
+          for (const hlsProv of hlsProviders) {
+            try {
+              const alt = await fetchMovieDetail(hlsProv, detail.slug)
+              const cleanHlsServers = alt.episodes.filter(serverHasDirectHls)
+              if (cleanHlsServers.length > 0) {
+                enrichedDetail = {
+                  ...detail,
+                  episodes: [...cleanHlsServers, ...detail.episodes],
+                }
+                break
+              }
+            } catch {
+              // Ignore if slug doesn't exist on alt provider
+            }
+          }
+        }
+
+        if (cancelled) return
+        setMovie(enrichedDetail)
+        setSavedFavorite(isFavoriteMovie(enrichedDetail.slug, enrichedDetail.providerId))
+
+        const external = buildExternalServers(enrichedDetail, disabledEmbedIds)
+        const hasHlsNow = enrichedDetail.episodes.some(serverHasDirectHls)
+        const effectiveExternal = zeroAdOnly && hasHlsNow ? [] : external
+        const combined = orderServersZeroAdFirst(enrichedDetail.episodes, effectiveExternal)
+        const saved = getMovieProgress(enrichedDetail.slug, enrichedDetail.providerId)
 
         let defaultServerIdx = 0
         const firstHlsIdx = combined.findIndex(serverHasDirectHls)
@@ -234,7 +265,7 @@ export default function WatchView({
     return () => {
       cancelled = true
     }
-  }, [provider, slug, disabledEmbedIds])
+  }, [provider, slug, disabledEmbedIds, zeroAdOnly])
 
   useEffect(() => {
     if (!movie) return
@@ -252,8 +283,10 @@ export default function WatchView({
   const allServers = useMemo<EpisodeServer[]>(() => {
     if (!movie) return []
     const external = buildExternalServers(movie, disabledEmbedIds)
-    return orderServersZeroAdFirst(movie.episodes, external)
-  }, [movie, disabledEmbedIds])
+    const hasHls = movie.episodes.some(serverHasDirectHls)
+    const effectiveExternal = zeroAdOnly && hasHls ? [] : external
+    return orderServersZeroAdFirst(movie.episodes, effectiveExternal)
+  }, [movie, disabledEmbedIds, zeroAdOnly])
 
   const firstZeroAdHlsIndex = useMemo(
     () => allServers.findIndex(serverHasDirectHls),

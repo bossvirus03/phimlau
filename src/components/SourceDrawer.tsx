@@ -1,4 +1,4 @@
-import { Check, Globe, Plus, RefreshCw, Trash2, Wifi, WifiOff, X, Zap } from 'lucide-react'
+import { Check, Copy, Globe, Plus, RefreshCw, ShieldCheck, Trash2, Wifi, WifiOff, X, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { EXTERNAL_EMBED_SOURCES } from '../services/embedSources'
 import type { ProviderConfig, ProviderHealth, ProviderType } from '../types/movie'
@@ -11,6 +11,8 @@ interface SourceDrawerProps {
   healthMap: Record<string, ProviderHealth>
   isProbing: boolean
   disabledEmbedIds: string[]
+  zeroAdOnly: boolean
+  onToggleZeroAdOnly: () => void
   onToggleEmbedSource: (id: string) => void
   onSelectProvider: (id: string) => void
   onAutoSelectFastest: () => void
@@ -27,6 +29,8 @@ export function SourceDrawer({
   healthMap,
   isProbing,
   disabledEmbedIds,
+  zeroAdOnly,
+  onToggleZeroAdOnly,
   onToggleEmbedSource,
   onSelectProvider,
   onAutoSelectFastest,
@@ -39,6 +43,13 @@ export function SourceDrawer({
   const [baseUrl, setBaseUrl] = useState('')
   const [type, setType] = useState<ProviderType>('kkphim')
   const [formError, setFormError] = useState<string | null>(null)
+  const [copiedDns, setCopiedDns] = useState<'android' | 'doh' | null>(null)
+
+  const copyDns = (key: 'android' | 'doh', value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {})
+    setCopiedDns(key)
+    window.setTimeout(() => setCopiedDns(null), 2000)
+  }
 
   if (!open) return null
 
@@ -164,6 +175,74 @@ export function SourceDrawer({
             </div>
           </form>
         )}
+
+        {/* 4-Layer Ad-Shield Control Panel */}
+        <div className="mt-5 space-y-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.07] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
+                <ShieldCheck className="h-4 w-4" />
+                Lá chắn Chặn Quảng Cáo Toàn Diện
+              </p>
+              <p className="text-[11px] leading-relaxed text-zinc-300">
+                Tự cắt quảng cáo chèn trong luồng HLS `.m3u8`, tự tìm nguồn HLS sạch ở kho khác & ẩn các server ngoài hay nhảy popup.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleZeroAdOnly}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                zeroAdOnly
+                  ? 'bg-emerald-400 text-[#06140f] shadow-[0_6px_18px_rgba(52,211,153,0.4)]'
+                  : 'border border-white/15 bg-white/[0.07] text-zinc-300 hover:text-white'
+              }`}
+            >
+              {zeroAdOnly ? 'Chỉ nguồn 0% QC: Bật' : 'Chỉ nguồn 0% QC: Tắt'}
+            </button>
+          </div>
+
+          <div className="space-y-2 border-t border-emerald-400/15 pt-3">
+            <p className="text-[11px] font-bold text-zinc-200">
+              Chặn 100% quảng cáo cả bên trong VidFast / VidSrc (miễn phí, không cần cài app):
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => copyDns('android', 'dns.adguard-dns.com')}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c1016] px-3 py-2 text-left transition hover:border-emerald-400/40"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-emerald-300">Android / iOS Private DNS</p>
+                  <p className="truncate font-mono text-[11px] text-white">dns.adguard-dns.com</p>
+                </div>
+                {copiedDns === 'android' ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => copyDns('doh', 'https://dns.adguard-dns.com/dns-query')}
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0c1016] px-3 py-2 text-left transition hover:border-emerald-400/40"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-emerald-300">Chrome / Edge Secure DNS</p>
+                  <p className="truncate font-mono text-[11px] text-white">dns.adguard-dns.com/dns-query</p>
+                </div>
+                {copiedDns === 'doh' ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                )}
+              </button>
+            </div>
+            <p className="text-[10.5px] text-zinc-400">
+              Android: Cài đặt → Kết nối → DNS riêng tư → dán dòng trên. Chrome/Edge: Cài đặt → Quyền riêng tư → Bảo mật → Dùng DNS bảo mật → Tùy chỉnh.
+            </p>
+          </div>
+        </div>
 
         {/* Vietnamese Catalog Providers */}
         <div className="mt-5 space-y-2.5">

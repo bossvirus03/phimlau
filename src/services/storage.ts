@@ -106,6 +106,25 @@ export function saveDisabledEmbedIds(ids: string[]): void {
   }
 }
 
+const ZERO_AD_ONLY_KEY = 'omnimovive:zero-ad-only:v1'
+
+export function getZeroAdOnly(): boolean {
+  try {
+    const val = localStorage.getItem(ZERO_AD_ONLY_KEY)
+    return val === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function saveZeroAdOnly(enabled: boolean): void {
+  try {
+    localStorage.setItem(ZERO_AD_ONLY_KEY, enabled ? 'true' : 'false')
+  } catch {
+    // Ignore
+  }
+}
+
 export function getFavorites(): FavoriteMovie[] {
   const list = safeJsonParse<FavoriteMovie[]>(localStorage.getItem(FAVORITES_KEY), [])
   return list.sort((a, b) => b.addedAt - a.addedAt)
