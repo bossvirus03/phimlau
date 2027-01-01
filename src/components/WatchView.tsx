@@ -10,6 +10,7 @@ import {
   Search,
   Server,
   Share2,
+  ShieldCheck,
   Sparkles,
   Star,
 } from 'lucide-react'
@@ -46,6 +47,31 @@ interface WatchViewProps {
   onSelectGenre: (genreSlug: string) => void
   onSearchPerson: (personName: string) => void
   onLibraryChanged?: () => void
+}
+
+function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia('(max-width: 767px)').matches ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+  )
+}
+
+function serverHasDirectHls(server: EpisodeServer): boolean {
+  return !server.isExternal && server.items.some((ep) => Boolean(ep.m3u8Url))
+}
+
+function orderServersForDevice(
+  nativeServers: EpisodeServer[],
+  externalServers: EpisodeServer[],
+): EpisodeServer[] {
+  if (isMobileViewport()) {
+    // On mobile, prioritize direct HLS (.m3u8) servers first for 0% popup / 0% app-redirect playback
+    const hlsFirst = nativeServers.filter(serverHasDirectHls)
+    const otherNative = nativeServers.filter((s) => !serverHasDirectHls(s))
+    return [...hlsFirst, ...otherNative, ...externalServers]
+  }
+  return [...externalServers, ...nativeServers]
 }
 
 function getInitials(name: string): string {
@@ -125,11 +151,26 @@ export default function WatchView({
         setSavedFavorite(isFavoriteMovie(detail.slug, detail.providerId))
 
         const external = buildExternalServers(detail, disabledEmbedIds)
-        const combined: EpisodeServer[] = [...external, ...detail.episodes]
+        const combined = orderServersForDevice(detail.episodes, external)
         const saved = getMovieProgress(detail.slug, detail.providerId)
+        const mobile = isMobileViewport()
 
         let defaultServerIdx = 0
-        if (saved?.serverName) {
+        if (mobile) {
+          // On mobile, always prefer direct HLS (0% QC, no app-opening popups) when available
+          const firstHlsIdx = combined.findIndex(serverHasDirectHls)
+          if (firstHlsIdx >= 0) {
+            const savedHlsIdx = saved?.serverName
+              ? combined.findIndex(
+                  (s) => s.serverName === saved.serverName && serverHasDirectHls(s),
+                )
+              : -1
+            defaultServerIdx = savedHlsIdx >= 0 ? savedHlsIdx : firstHlsIdx
+          } else if (saved?.serverName) {
+            const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
+            defaultServerIdx = matchedSrvIdx >= 0 ? matchedSrvIdx : 0
+          }
+        } else if (saved?.serverName) {
           const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
           if (matchedSrvIdx >= 0) defaultServerIdx = matchedSrvIdx
         } else {
@@ -228,8 +269,13 @@ export default function WatchView({
   const allServers = useMemo<EpisodeServer[]>(() => {
     if (!movie) return []
     const external = buildExternalServers(movie, disabledEmbedIds)
-    return [...external, ...movie.episodes]
+    return orderServersForDevice(movie.episodes, external)
   }, [movie, disabledEmbedIds])
+
+  const firstZeroAdHlsIndex = useMemo(
+    () => allServers.findIndex(serverHasDirectHls),
+    [allServers],
+  )
 
   const currentServer = allServers[serverIndex] ?? allServers[0]
   const episodes = useMemo(() => currentServer?.items ?? [], [currentServer])
@@ -528,10 +574,19 @@ export default function WatchView({
                 initialTime={initialTime}
                 hasNextEpisode={hasNextEpisode}
                 canSwitchServer={allServers.length > 1}
+                hasZeroAdHlsServer={firstZeroAdHlsIndex >= 0 && firstZeroAdHlsIndex !== serverIndex}
                 autoSwitchEnabled={autoSwitchEnabled}
                 onToggleAutoSwitch={() => setAutoSwitchEnabled((v) => !v)}
                 onAutoSwitchServer={(reason) => switchToNextServer(reason)}
                 onManualNextServer={() => switchToNextServer()}
+                onSwitchToZeroAdHls={() => {
+                  if (firstZeroAdHlsIndex < 0) return
+                  const targetSrv = allServers[firstZeroAdHlsIndex]
+                  setServerIndex(firstZeroAdHlsIndex)
+                  const matching = targetSrv.items.find((ep) => ep.slug === episodeSlug)
+                  if (!matching && targetSrv.items[0]) setEpisodeSlug(targetSrv.items[0].slug)
+                  setSwitchBanner(`Đã chuyển sang ${targetSrv.serverName} (HLS 0% quảng cáo)`)
+                }}
                 onProgress={(cur, dur) => {
                   elapsedSecondsRef.current = cur
                   persistProgress(cur, dur)
@@ -570,6 +625,7 @@ export default function WatchView({
                 {allServers.map((srv, idx) => {
                   const active = idx === serverIndex
                   const ms = getServerLoadTime(srv.serverName)
+                  const isZeroAd = serverHasDirectHls(srv)
                   return (
                     <button
                       key={`${srv.serverName}-${idx}`}
@@ -585,8 +641,23 @@ export default function WatchView({
                           : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
                       }`}
                     >
-                      {srv.isExternal && <Globe className="h-3 w-3 opacity-60" />}
+                      {isZeroAd ? (
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        srv.isExternal && <Globe className="h-3 w-3 opacity-60" />
+                      )}
                       <span>{srv.serverName}</span>
+                      {isZeroAd && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                            active
+                              ? 'bg-[#06140f]/15 text-[#06140f]'
+                              : 'bg-emerald-500/20 text-emerald-300'
+                          }`}
+                        >
+                          0% QC
+                        </span>
+                      )}
                       {ms && <span className="text-[10px] opacity-65">{ms}ms</span>}
                     </button>
                   )

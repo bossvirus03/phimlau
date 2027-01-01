@@ -33,10 +33,12 @@ interface VideoPlayerProps {
   initialTime?: number
   hasNextEpisode: boolean
   canSwitchServer?: boolean
+  hasZeroAdHlsServer?: boolean
   autoSwitchEnabled?: boolean
   onToggleAutoSwitch?: () => void
   onAutoSwitchServer?: (reason: string) => void
   onManualNextServer?: () => void
+  onSwitchToZeroAdHls?: () => void
   onProgress?: (currentTime: number, duration: number) => void
   onNextEpisode?: () => void
 }
@@ -67,10 +69,12 @@ export function VideoPlayer({
   initialTime = 0,
   hasNextEpisode,
   canSwitchServer = false,
+  hasZeroAdHlsServer = false,
   autoSwitchEnabled = true,
   onToggleAutoSwitch,
   onAutoSwitchServer,
   onManualNextServer,
+  onSwitchToZeroAdHls,
   onProgress,
   onNextEpisode,
 }: VideoPlayerProps) {
@@ -924,18 +928,32 @@ export function VideoPlayer({
               </span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => setIframeSandbox((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                iframeSandbox
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
-              <span>{iframeSandbox ? 'Sandbox: Bật' : 'Sandbox: Tắt'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIframeSandbox((v) => !v)}
+                title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác (một số server có thể yêu cầu tắt)"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                  iframeSandbox
+                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
+                    : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+                }`}
+              >
+                {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
+                <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
+              </button>
+
+              {hasZeroAdHlsServer && onSwitchToZeroAdHls && (
+                <button
+                  type="button"
+                  onClick={onSwitchToZeroAdHls}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/35 transition hover:bg-emerald-400 hover:text-[#06140f]"
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  <span>HLS 0% QC</span>
+                </button>
+              )}
+            </>
           )}
 
           {canSwitchServer && (
