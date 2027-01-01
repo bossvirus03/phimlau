@@ -224,6 +224,7 @@ export function VideoPlayer({
   // Setup HLS.js or native HLS
   useEffect(() => {
     if (mode !== 'hls' || !episode.m3u8Url) return
+    const m3u8Url = episode.m3u8Url
     const video = videoRef.current
     if (!video) return
 
@@ -288,11 +289,10 @@ export function VideoPlayer({
         }
       }, startupTimeoutMs)
 
-      const hlsSourceUrl = hlsAdBlock
-        ? `/api/m3u8?url=${encodeURIComponent(episode.m3u8Url)}`
-        : episode.m3u8Url
-
-      hls.loadSource(hlsSourceUrl)
+      // Load directly from browser first (avoids CDN fake-404 on datacenter/Node IPs)
+      // Client-side createAdBlockHlsLoader strips all spliced ads before HLS.js parses!
+      let triedServerProxy = false
+      hls.loadSource(episode.m3u8Url)
       hls.attachMedia(video)
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
@@ -349,6 +349,13 @@ export function VideoPlayer({
           data.response?.code === 404
 
         if (isManifestOrBlocked) {
+          // If direct browser fetch failed with CORS (code 0), try our Next.js /api/m3u8 proxy once!
+          if (!triedServerProxy && data.response?.code === 0) {
+            triedServerProxy = true
+            hls.loadSource(`/api/m3u8?url=${encodeURIComponent(m3u8Url)}`)
+            hls.startLoad()
+            return
+          }
           window.clearTimeout(startupGuard)
           hls.destroy()
           setIsBuffering(false)
@@ -380,16 +387,21 @@ export function VideoPlayer({
       }
     }
 
-    // Native HLS (Safari / iOS) — also routed through our Next.js /api/m3u8 server-side ad stripper!
+    // Native HLS (Safari / iOS) — load directly first, fallback to /api/m3u8 proxy on error
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = hlsAdBlock
-        ? `/api/m3u8?url=${encodeURIComponent(episode.m3u8Url)}`
-        : episode.m3u8Url
+      let triedProxy = false
+      video.src = episode.m3u8Url
       const onMeta = () => {
         applyInitialSeek()
         video.play().catch(() => setIsBuffering(false))
       }
       const onErr = () => {
+        if (!triedProxy && hlsAdBlock) {
+          triedProxy = true
+          video.src = `/api/m3u8?url=${encodeURIComponent(m3u8Url)}`
+          video.load()
+          return
+        }
         fallbackToEmbed('Không phát được HLS trực tiếp — đã chuyển sang trình phát dự phòng')
       }
       video.addEventListener('loadedmetadata', onMeta)

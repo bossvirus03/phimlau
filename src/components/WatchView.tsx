@@ -143,29 +143,29 @@ export default function WatchView({
       .then(async (detail) => {
         if (cancelled) return
 
-        // If the current provider has NO direct HLS (.m3u8) stream, silently try pulling
-        // a clean HLS (.m3u8) stream for the same movie from another HLS-capable provider!
+        // Always cross-enrich with clean native servers from ALL other Vietnamese providers
+        // (e.g. KKPhim + NguonC combined) so every movie has multiple 0%-popup servers!
         let enrichedDetail = detail
-        const hasNativeHls = detail.episodes.some((s) => s.items.some((ep) => Boolean(ep.m3u8Url)))
-        if (!hasNativeHls) {
-          const hlsProviders = getAllProviders().filter(
-            (p) => p.id !== detail.providerId && p.supportsHls,
-          )
-          for (const hlsProv of hlsProviders) {
-            try {
-              const alt = await fetchMovieDetail(hlsProv, detail.slug)
-              const cleanHlsServers = alt.episodes.filter((s) =>
-                s.items.some((ep) => Boolean(ep.m3u8Url)),
-              )
-              if (cleanHlsServers.length > 0) {
-                enrichedDetail = {
-                  ...detail,
-                  episodes: [...cleanHlsServers, ...detail.episodes],
-                }
-                break
+        const otherNativeProviders = getAllProviders().filter((p) => p.id !== detail.providerId)
+        if (otherNativeProviders.length > 0) {
+          const extraServerGroups = await Promise.all(
+            otherNativeProviders.map(async (altProv) => {
+              try {
+                const alt = await fetchMovieDetail(altProv, detail.slug)
+                return alt.episodes.map((srv) => ({
+                  ...srv,
+                  serverName: `${altProv.name} · ${srv.serverName}`,
+                }))
+              } catch {
+                return [] as EpisodeServer[]
               }
-            } catch {
-              // Ignore if slug doesn't exist on alt provider
+            }),
+          )
+          const flatExtra = extraServerGroups.flat()
+          if (flatExtra.length > 0) {
+            enrichedDetail = {
+              ...detail,
+              episodes: [...detail.episodes, ...flatExtra],
             }
           }
         }

@@ -187,7 +187,7 @@ export function SourceDrawer({
                 Lá chắn Chặn Quảng Cáo Toàn Diện
               </p>
               <p className="text-[11px] leading-relaxed text-zinc-300">
-                Tự cắt quảng cáo chèn trong luồng HLS `.m3u8`, tự tìm nguồn HLS sạch ở kho khác & ẩn các server ngoài hay nhảy popup.
+                Mặc định chỉ dùng các server sạch (HLS `.m3u8` + Embed Sandbox của KKPhim & NguonC) để chặn 100% popup/nhảy app mà không cần cài DNS. Tắt công tắc này nếu muốn mở thêm 6 server quốc tế (VidFast/VidSrc).
               </p>
             </div>
             <button
