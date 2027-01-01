@@ -247,7 +247,7 @@ export function SourceDrawer({
               Server Quốc Tế ({EXTERNAL_EMBED_SOURCES.length - disabledEmbedIds.length}/
               {EXTERNAL_EMBED_SOURCES.length})
             </p>
-            <span className="text-[11px] font-medium text-zinc-500">Mặc định: VidFast</span>
+            <span className="text-[11px] font-medium text-zinc-500">Ưu tiên: HLS 0% QC · Dự phòng: VidFast</span>
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

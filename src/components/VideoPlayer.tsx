@@ -1,6 +1,7 @@
 import Hls from 'hls.js'
 import {
   FastForward,
+  Gauge,
   Maximize,
   Minimize,
   Pause,
@@ -24,6 +25,14 @@ import {
   markHlsHostFailed,
   recordServerLoadTime,
 } from '../services/fastSwitch'
+import {
+  getLowBandwidthPref,
+  getNetworkLabel,
+  isLowBandwidthActive,
+  saveLowBandwidthPref,
+  subscribeNetworkChange,
+  type LowBandwidthPref,
+} from '../services/networkQuality'
 import type { EpisodeItem } from '../types/movie'
 
 interface VideoPlayerProps {
@@ -93,6 +102,10 @@ export function VideoPlayer({
   const [mode, setMode] = useState<'hls' | 'embed'>(shouldStartInEmbed ? 'embed' : 'hls')
   const [hlsAdBlock, setHlsAdBlock] = useState(true)
   const [iframeSandbox, setIframeSandbox] = useState(false)
+  const [lowBandwidthPref, setLowBandwidthPref] = useState<LowBandwidthPref>(() =>
+    getLowBandwidthPref(),
+  )
+  const [lowBandwidth, setLowBandwidth] = useState<boolean>(() => isLowBandwidthActive())
   const [blockedAdSegments, setBlockedAdSegments] = useState(0)
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null)
   const [embedLoading, setEmbedLoading] = useState(false)
@@ -149,7 +162,29 @@ export function VideoPlayer({
     setMode(skipHls ? 'embed' : 'hls')
   }, [episode.slug, episode.m3u8Url, episode.embedUrl])
 
-  // Smart watchdog for Embed iframe: ONLY fires if iframe never completes onLoad within 9s
+  // Sync weak-network detection when user switches WiFi / 4G / 3G or toggles preference
+  useEffect(() => {
+    setLowBandwidth(isLowBandwidthActive(lowBandwidthPref))
+    return subscribeNetworkChange(() => {
+      setLowBandwidth(isLowBandwidthActive(lowBandwidthPref))
+    })
+  }, [lowBandwidthPref])
+
+  const toggleLowBandwidth = useCallback(() => {
+    setLowBandwidthPref((prev) => {
+      const next: LowBandwidthPref = isLowBandwidthActive(prev) ? 'off' : 'on'
+      saveLowBandwidthPref(next)
+      setLowBandwidth(next === 'on')
+      flashHud(
+        next === 'on'
+          ? 'Chế độ Mạng yếu: Bật (tải nhẹ, ít giật)'
+          : 'Chế độ Mạng yếu: Tắt (ưu tiên HD/4K)',
+      )
+      return next
+    })
+  }, [flashHud])
+
+  // Smart watchdog for Embed iframe: ONLY fires if iframe never completes onLoad within 9s (15s on weak net)
   useEffect(() => {
     clearEmbedWatchdog()
     if (mode !== 'embed' || !episode.embedUrl) {
@@ -163,13 +198,13 @@ export function VideoPlayer({
 
     embedWatchdogRef.current = window.setTimeout(() => {
       embedWatchdogRef.current = null
-      onAutoSwitchRef.current?.(`${serverName} không phản hồi (>9s)`)
-    }, 9000)
+      onAutoSwitchRef.current?.(`${serverName} không phản hồi`)
+    }, lowBandwidth ? 15000 : 9000)
 
     return () => {
       clearEmbedWatchdog()
     }
-  }, [mode, episode.embedUrl, autoSwitchEnabled, canSwitchServer, serverName, clearEmbedWatchdog])
+  }, [mode, episode.embedUrl, autoSwitchEnabled, canSwitchServer, serverName, clearEmbedWatchdog, lowBandwidth])
 
   // Setup HLS.js or native HLS
   useEffect(() => {
@@ -204,13 +239,21 @@ export function VideoPlayer({
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
-        startLevel: -1,
-        maxBufferLength: 30,
-        maxMaxBufferLength: 60,
-        backBufferLength: 30,
-        fragLoadingMaxRetry: 1,
-        manifestLoadingMaxRetry: 0,
-        manifestLoadingTimeOut: 3000,
+        startLevel: lowBandwidth ? 0 : -1,
+        capLevelToPlayerSize: true,
+        abrEwmaDefaultEstimate: lowBandwidth ? 350_000 : 800_000,
+        abrBandWidthFactor: lowBandwidth ? 0.7 : 0.9,
+        abrBandWidthUpFactor: lowBandwidth ? 0.5 : 0.7,
+        maxBufferLength: lowBandwidth ? 18 : 30,
+        maxMaxBufferLength: lowBandwidth ? 36 : 60,
+        backBufferLength: lowBandwidth ? 10 : 30,
+        fragLoadingMaxRetry: lowBandwidth ? 5 : 2,
+        fragLoadingRetryDelay: lowBandwidth ? 800 : 500,
+        fragLoadingTimeOut: lowBandwidth ? 18000 : 10000,
+        manifestLoadingMaxRetry: lowBandwidth ? 2 : 0,
+        manifestLoadingTimeOut: lowBandwidth ? 10000 : 4000,
+        levelLoadingMaxRetry: lowBandwidth ? 3 : 1,
+        levelLoadingTimeOut: lowBandwidth ? 12000 : 6000,
         ...(hlsAdBlock
           ? {
               pLoader: createAdBlockHlsLoader((count) => {
@@ -222,12 +265,13 @@ export function VideoPlayer({
       hlsRef.current = hls
 
       let manifestParsed = false
+      const startupTimeoutMs = lowBandwidth ? 9500 : 4500
       const startupGuard = window.setTimeout(() => {
         if (!manifestParsed) {
           hls.destroy()
-          fallbackToEmbed('HLS phản hồi chậm (>3.5s) — đã tự chuyển nhanh')
+          fallbackToEmbed(`HLS phản hồi chậm (>${(startupTimeoutMs / 1000).toFixed(1)}s) — đã tự chuyển nhanh`)
         }
-      }, 3500)
+      }, startupTimeoutMs)
 
       hls.loadSource(episode.m3u8Url)
       hls.attachMedia(video)
@@ -247,6 +291,9 @@ export function VideoPlayer({
             return hb - ha
           })
         setLevels(parsedLevels)
+        if (lowBandwidth && data.levels.length > 1) {
+          hls.autoLevelCapping = Math.max(0, Math.floor((data.levels.length - 1) / 2))
+        }
         applyInitialSeek()
         video.play().catch(() => {
           // Autoplay may be blocked until user interaction
@@ -255,7 +302,24 @@ export function VideoPlayer({
       })
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (!data.fatal) return
+        // Non-fatal stall / timeout on weak network -> auto step down quality for smooth playback
+        if (!data.fatal) {
+          if (
+            (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR ||
+              data.details === Hls.ErrorDetails.FRAG_LOAD_TIMEOUT) &&
+            hls.currentLevel > 0
+          ) {
+            const lower = hls.currentLevel - 1
+            hls.nextLevel = lower
+            const lowerHeight = hls.levels[lower]?.height
+            flashHud(
+              lowerHeight
+                ? `Mạng yếu · tự giảm xuống ${lowerHeight}p`
+                : 'Mạng yếu · đang giảm chất lượng',
+            )
+          }
+          return
+        }
 
         const isManifestOrBlocked =
           data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
@@ -273,7 +337,8 @@ export function VideoPlayer({
           return
         }
 
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+        const maxNetRetries = lowBandwidth ? 4 : 2
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < maxNetRetries) {
           networkRetries += 1
           hls.startLoad()
           return
@@ -322,6 +387,7 @@ export function VideoPlayer({
     initialTime,
     flashHud,
     hlsAdBlock,
+    lowBandwidth,
     autoSwitchEnabled,
     canSwitchServer,
     serverName,
@@ -1103,6 +1169,24 @@ export function VideoPlayer({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={toggleLowBandwidth}
+            title="Giảm bitrate khởi đầu, tăng chịu lỗi mạng chập chờn và tự hạ độ phân giải khi buffer đứng"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
+              lowBandwidth
+                ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
+                : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+            }`}
+          >
+            <Gauge className="h-3.5 w-3.5" />
+            <span>
+              {lowBandwidth
+                ? `Mạng yếu: Bật${getNetworkLabel() && lowBandwidthPref === 'auto' ? ` (${getNetworkLabel()})` : ''}`
+                : 'Mạng yếu: Tắt'}
+            </span>
+          </button>
 
           {canSwitchServer && (
             <>

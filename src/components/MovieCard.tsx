@@ -2,6 +2,7 @@ import { Play, Star } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useInViewReveal } from '../hooks/useScrollMotion'
 import { getProviderById, prefetchMovieDetail } from '../services/apiEngine'
+import { isLowBandwidthActive } from '../services/networkQuality'
 import type { MovieSummary } from '../types/movie'
 
 interface MovieCardProps {
@@ -22,6 +23,7 @@ export const MovieCard = memo(function MovieCard({
   const { ref, visible } = useInViewReveal<HTMLButtonElement>()
 
   const handlePrefetch = () => {
+    if (isLowBandwidthActive()) return
     const provider = getProviderById(movie.providerId)
     prefetchMovieDetail(provider, movie.slug)
   }

@@ -49,29 +49,18 @@ interface WatchViewProps {
   onLibraryChanged?: () => void
 }
 
-function isMobileViewport(): boolean {
-  if (typeof window === 'undefined') return false
-  return (
-    window.matchMedia('(max-width: 767px)').matches ||
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-  )
-}
-
 function serverHasDirectHls(server: EpisodeServer): boolean {
   return !server.isExternal && server.items.some((ep) => Boolean(ep.m3u8Url))
 }
 
-function orderServersForDevice(
+function orderServersZeroAdFirst(
   nativeServers: EpisodeServer[],
   externalServers: EpisodeServer[],
 ): EpisodeServer[] {
-  if (isMobileViewport()) {
-    // On mobile, prioritize direct HLS (.m3u8) servers first for 0% popup / 0% app-redirect playback
-    const hlsFirst = nativeServers.filter(serverHasDirectHls)
-    const otherNative = nativeServers.filter((s) => !serverHasDirectHls(s))
-    return [...hlsFirst, ...otherNative, ...externalServers]
-  }
-  return [...externalServers, ...nativeServers]
+  // Always prioritize direct HLS (.m3u8) servers first for 0% popup / 0% ad playback
+  const hlsFirst = nativeServers.filter(serverHasDirectHls)
+  const otherNative = nativeServers.filter((s) => !serverHasDirectHls(s))
+  return [...hlsFirst, ...otherNative, ...externalServers]
 }
 
 function getInitials(name: string): string {
@@ -151,28 +140,22 @@ export default function WatchView({
         setSavedFavorite(isFavoriteMovie(detail.slug, detail.providerId))
 
         const external = buildExternalServers(detail, disabledEmbedIds)
-        const combined = orderServersForDevice(detail.episodes, external)
+        const combined = orderServersZeroAdFirst(detail.episodes, external)
         const saved = getMovieProgress(detail.slug, detail.providerId)
-        const mobile = isMobileViewport()
 
         let defaultServerIdx = 0
-        if (mobile) {
-          // On mobile, always prefer direct HLS (0% QC, no app-opening popups) when available
-          const firstHlsIdx = combined.findIndex(serverHasDirectHls)
-          if (firstHlsIdx >= 0) {
-            const savedHlsIdx = saved?.serverName
-              ? combined.findIndex(
-                  (s) => s.serverName === saved.serverName && serverHasDirectHls(s),
-                )
-              : -1
-            defaultServerIdx = savedHlsIdx >= 0 ? savedHlsIdx : firstHlsIdx
-          } else if (saved?.serverName) {
-            const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
-            defaultServerIdx = matchedSrvIdx >= 0 ? matchedSrvIdx : 0
-          }
+        const firstHlsIdx = combined.findIndex(serverHasDirectHls)
+        if (firstHlsIdx >= 0) {
+          // Always default to direct HLS (0% ads, 0% popups) when available
+          const savedHlsIdx = saved?.serverName
+            ? combined.findIndex(
+                (s) => s.serverName === saved.serverName && serverHasDirectHls(s),
+              )
+            : -1
+          defaultServerIdx = savedHlsIdx >= 0 ? savedHlsIdx : firstHlsIdx
         } else if (saved?.serverName) {
           const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
-          if (matchedSrvIdx >= 0) defaultServerIdx = matchedSrvIdx
+          defaultServerIdx = matchedSrvIdx >= 0 ? matchedSrvIdx : 0
         } else {
           const vidFastIdx = combined.findIndex((s) =>
             s.serverName.toLowerCase().startsWith('vidfast'),
@@ -269,7 +252,7 @@ export default function WatchView({
   const allServers = useMemo<EpisodeServer[]>(() => {
     if (!movie) return []
     const external = buildExternalServers(movie, disabledEmbedIds)
-    return orderServersForDevice(movie.episodes, external)
+    return orderServersZeroAdFirst(movie.episodes, external)
   }, [movie, disabledEmbedIds])
 
   const firstZeroAdHlsIndex = useMemo(
