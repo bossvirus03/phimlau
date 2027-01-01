@@ -16,10 +16,34 @@ export interface EmbedSourceConfig {
 
 export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
   {
+    id: 'vidlink',
+    name: 'VidLink',
+    badge: 'HD/4K · Ít QC',
+    description: 'Trình phát HD/4K hiện đại, hỗ trợ Sandbox chặn mở app & popup',
+    buildUrl: ({ tmdbId, isTv, season, episode }) => {
+      if (!tmdbId) return null
+      return isTv
+        ? `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?autoplay=true`
+        : `https://vidlink.pro/movie/${tmdbId}?autoplay=true`
+    },
+  },
+  {
+    id: 'nontongo',
+    name: 'NontonGo',
+    badge: 'HD · Multi-Sub',
+    description: 'Nguồn phát ổn định khu vực châu Á, hỗ trợ phụ đề Việt/Anh & Sandbox',
+    buildUrl: ({ tmdbId, isTv, season, episode }) => {
+      if (!tmdbId) return null
+      return isTv
+        ? `https://www.nontongo.win/embed/tv/${tmdbId}/${season}/${episode}`
+        : `https://www.nontongo.win/embed/movie/${tmdbId}`
+    },
+  },
+  {
     id: 'vidfast',
     name: 'VidFast',
     badge: 'HD/4K',
-    description: 'Tốc độ tải nhanh, giao diện gọn, hỗ trợ nhiều phụ đề',
+    description: 'Tốc độ tải nhanh, hỗ trợ nhiều phụ đề (nguồn ngoài có thể hiện QC)',
     buildUrl: ({ tmdbId, isTv, season, episode }) => {
       if (!tmdbId) return null
       return isTv
@@ -60,18 +84,6 @@ export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
     },
   },
   {
-    id: 'nontongo',
-    name: 'NontonGo',
-    badge: 'Multi-Sub',
-    description: 'Nguồn phát ổn định khu vực châu Á, hỗ trợ phụ đề Việt/Anh',
-    buildUrl: ({ tmdbId, isTv, season, episode }) => {
-      if (!tmdbId) return null
-      return isTv
-        ? `https://www.nontongo.win/embed/tv/${tmdbId}/${season}/${episode}`
-        : `https://www.nontongo.win/embed/movie/${tmdbId}`
-    },
-  },
-  {
     id: 'vidsrccc',
     name: 'VidSrc.cc',
     badge: 'HD',
@@ -82,18 +94,6 @@ export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
       return isTv
         ? `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`
         : `https://vidsrc.cc/v2/embed/movie/${id}`
-    },
-  },
-  {
-    id: 'vidlink',
-    name: 'VidLink',
-    badge: 'HD/4K',
-    description: 'Trình phát hiện đại, tối ưu tốc độ tải và độ nét',
-    buildUrl: ({ tmdbId, isTv, season, episode }) => {
-      if (!tmdbId) return null
-      return isTv
-        ? `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?autoplay=true`
-        : `https://vidlink.pro/movie/${tmdbId}?autoplay=true`
     },
   },
 ]

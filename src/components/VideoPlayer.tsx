@@ -100,8 +100,10 @@ export function VideoPlayer({
 
   const canPlayHls = Boolean(episode.m3u8Url)
   const canPlayEmbed = Boolean(episode.embedUrl)
+  // Only disable sandbox on hosts that actively enforce "Please Disable Sandbox"
+  // Keep strict sandbox ON by default for KKPhim, NguonC, VidLink (HD/4K), and NontonGo!
   const isAntiSandboxEmbed = Boolean(
-    episode.embedUrl && /(vidfast|vidsrc|vidlink|nontongo)/i.test(episode.embedUrl),
+    episode.embedUrl && /(vidfast|vidsrc)/i.test(episode.embedUrl),
   )
   const shouldStartInEmbed =
     !canPlayHls || (canPlayEmbed && isHlsHostKnownFailed(episode.m3u8Url))
