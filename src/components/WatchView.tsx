@@ -53,17 +53,17 @@ interface WatchViewProps {
   onLibraryChanged?: () => void
 }
 
-function serverHasDirectHls(server: EpisodeServer): boolean {
-  return !server.isExternal && server.items.some((ep) => Boolean(ep.m3u8Url))
+function serverIsSafeZeroPopup(server: EpisodeServer): boolean {
+  return !server.isExternal
 }
 
 function orderServersZeroAdFirst(
   nativeServers: EpisodeServer[],
   externalServers: EpisodeServer[],
 ): EpisodeServer[] {
-  // Always prioritize direct HLS (.m3u8) servers first for 0% popup / 0% ad playback
-  const hlsFirst = nativeServers.filter(serverHasDirectHls)
-  const otherNative = nativeServers.filter((s) => !serverHasDirectHls(s))
+  // Always prioritize native Vietnamese servers first (HLS + sandboxed embed = 0% popups / 0% app redirects)
+  const hlsFirst = nativeServers.filter((s) => s.items.some((ep) => Boolean(ep.m3u8Url)))
+  const otherNative = nativeServers.filter((s) => !s.items.some((ep) => Boolean(ep.m3u8Url)))
   return [...hlsFirst, ...otherNative, ...externalServers]
 }
 
@@ -146,7 +146,7 @@ export default function WatchView({
         // If the current provider has NO direct HLS (.m3u8) stream, silently try pulling
         // a clean HLS (.m3u8) stream for the same movie from another HLS-capable provider!
         let enrichedDetail = detail
-        const hasNativeHls = detail.episodes.some(serverHasDirectHls)
+        const hasNativeHls = detail.episodes.some((s) => s.items.some((ep) => Boolean(ep.m3u8Url)))
         if (!hasNativeHls) {
           const hlsProviders = getAllProviders().filter(
             (p) => p.id !== detail.providerId && p.supportsHls,
@@ -154,7 +154,9 @@ export default function WatchView({
           for (const hlsProv of hlsProviders) {
             try {
               const alt = await fetchMovieDetail(hlsProv, detail.slug)
-              const cleanHlsServers = alt.episodes.filter(serverHasDirectHls)
+              const cleanHlsServers = alt.episodes.filter((s) =>
+                s.items.some((ep) => Boolean(ep.m3u8Url)),
+              )
               if (cleanHlsServers.length > 0) {
                 enrichedDetail = {
                   ...detail,
@@ -173,21 +175,21 @@ export default function WatchView({
         setSavedFavorite(isFavoriteMovie(enrichedDetail.slug, enrichedDetail.providerId))
 
         const external = buildExternalServers(enrichedDetail, disabledEmbedIds)
-        const hasHlsNow = enrichedDetail.episodes.some(serverHasDirectHls)
-        const effectiveExternal = zeroAdOnly && hasHlsNow ? [] : external
+        const hasSafeNative = enrichedDetail.episodes.length > 0
+        const effectiveExternal = zeroAdOnly && hasSafeNative ? [] : external
         const combined = orderServersZeroAdFirst(enrichedDetail.episodes, effectiveExternal)
         const saved = getMovieProgress(enrichedDetail.slug, enrichedDetail.providerId)
 
         let defaultServerIdx = 0
-        const firstHlsIdx = combined.findIndex(serverHasDirectHls)
-        if (firstHlsIdx >= 0) {
-          // Always default to direct HLS (0% ads, 0% popups) when available
-          const savedHlsIdx = saved?.serverName
+        const firstSafeIdx = combined.findIndex(serverIsSafeZeroPopup)
+        if (firstSafeIdx >= 0) {
+          // Always default to safe native server (sandboxed / HLS = 0% popups, 0% app redirects)
+          const savedSafeIdx = saved?.serverName
             ? combined.findIndex(
-                (s) => s.serverName === saved.serverName && serverHasDirectHls(s),
+                (s) => s.serverName === saved.serverName && serverIsSafeZeroPopup(s),
               )
             : -1
-          defaultServerIdx = savedHlsIdx >= 0 ? savedHlsIdx : firstHlsIdx
+          defaultServerIdx = savedSafeIdx >= 0 ? savedSafeIdx : firstSafeIdx
         } else if (saved?.serverName) {
           const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
           defaultServerIdx = matchedSrvIdx >= 0 ? matchedSrvIdx : 0
@@ -287,13 +289,13 @@ export default function WatchView({
   const allServers = useMemo<EpisodeServer[]>(() => {
     if (!movie) return []
     const external = buildExternalServers(movie, disabledEmbedIds)
-    const hasHls = movie.episodes.some(serverHasDirectHls)
-    const effectiveExternal = zeroAdOnly && hasHls ? [] : external
+    const hasSafeNative = movie.episodes.length > 0
+    const effectiveExternal = zeroAdOnly && hasSafeNative ? [] : external
     return orderServersZeroAdFirst(movie.episodes, effectiveExternal)
   }, [movie, disabledEmbedIds, zeroAdOnly])
 
   const firstZeroAdHlsIndex = useMemo(
-    () => allServers.findIndex(serverHasDirectHls),
+    () => allServers.findIndex(serverIsSafeZeroPopup),
     [allServers],
   )
 
@@ -646,7 +648,7 @@ export default function WatchView({
                 {allServers.map((srv, idx) => {
                   const active = idx === serverIndex
                   const ms = getServerLoadTime(srv.serverName)
-                  const isZeroAd = serverHasDirectHls(srv)
+                  const isZeroAd = serverIsSafeZeroPopup(srv)
                   return (
                     <button
                       key={`${srv.serverName}-${idx}`}

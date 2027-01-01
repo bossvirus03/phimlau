@@ -108,10 +108,8 @@ export function VideoPlayer({
 
   const [mode, setMode] = useState<'hls' | 'embed'>(shouldStartInEmbed ? 'embed' : 'hls')
   const [hlsAdBlock, setHlsAdBlock] = useState(true)
-  const [iframeSandbox, setIframeSandbox] = useState(false)
-  const [backendEmbedShield, setBackendEmbedShield] = useState<boolean>(
-    () => !isAntiSandboxEmbed,
-  )
+  const [iframeSandbox, setIframeSandbox] = useState(true)
+  const [backendEmbedShield, setBackendEmbedShield] = useState(false)
   const effectiveSandbox = iframeSandbox && !isAntiSandboxEmbed
   const effectiveEmbedSrc = episode.embedUrl
     ? backendEmbedShield
@@ -176,9 +174,7 @@ export function VideoPlayer({
     const skipHls =
       !episode.m3u8Url || (Boolean(episode.embedUrl) && isHlsHostKnownFailed(episode.m3u8Url))
     setMode(skipHls ? 'embed' : 'hls')
-    setBackendEmbedShield(
-      !(episode.embedUrl && /(vidfast|vidsrc|vidlink|nontongo)/i.test(episode.embedUrl)),
-    )
+    setBackendEmbedShield(false)
   }, [episode.slug, episode.m3u8Url, episode.embedUrl])
 
   // Sync weak-network detection when user switches WiFi / 4G / 3G or toggles preference
