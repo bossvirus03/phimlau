@@ -97,7 +97,6 @@ export default function WatchView({
   const [initialTime, setInitialTime] = useState(0)
   const [episodeFilter, setEpisodeFilter] = useState('')
   const [lightsOut, setLightsOut] = useState(false)
-  const [autoSwitchEnabled, setAutoSwitchEnabled] = useState(true)
   const [switchBanner, setSwitchBanner] = useState<string | null>(null)
   const [triedServers, setTriedServers] = useState<number[]>([])
   const [savedFavorite, setSavedFavorite] = useState(false)
@@ -592,15 +591,17 @@ export default function WatchView({
             {currentEpisode ? (
               <VideoPlayer
                 episode={currentEpisode}
+                movieTitle={movie.name}
+                imdbId={movie.imdbId}
+                isTv={movie.tmdbType === 'tv' || movie.type === 'series' || episodes.length > 1}
+                season={movie.tmdbSeason && movie.tmdbSeason > 0 ? movie.tmdbSeason : 1}
+                episodeNumber={currentEpisodeIndex + 1}
                 serverName={currentServer?.serverName ?? provider.name}
                 poster={movie.thumbUrl || movie.posterUrl}
                 initialTime={initialTime}
                 hasNextEpisode={hasNextEpisode}
                 canSwitchServer={allServers.length > 1}
                 hasZeroAdHlsServer={firstZeroAdHlsIndex >= 0 && firstZeroAdHlsIndex !== serverIndex}
-                autoSwitchEnabled={autoSwitchEnabled}
-                onToggleAutoSwitch={() => setAutoSwitchEnabled((v) => !v)}
-                onAutoSwitchServer={(reason) => switchToNextServer(reason)}
                 onManualNextServer={() => switchToNextServer()}
                 onSwitchToZeroAdHls={() => {
                   if (firstZeroAdHlsIndex < 0) return

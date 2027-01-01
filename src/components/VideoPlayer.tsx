@@ -4,6 +4,7 @@ import Hls from 'hls.js'
 import {
   FastForward,
   Gauge,
+  Languages,
   Maximize,
   Minimize,
   Pause,
@@ -16,6 +17,7 @@ import {
   Shield,
   ShieldOff,
   SkipForward,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
   Zap,
@@ -36,9 +38,23 @@ import {
   type LowBandwidthPref,
 } from '../services/networkQuality'
 import type { EpisodeItem } from '../types/movie'
+import {
+  BilingualVideoOverlay,
+  DEFAULT_SUBTITLE_STYLE,
+  getSubtitleStyle,
+  saveSubtitleStyle,
+  useBilingualSubtitles,
+  type SubtitleMode,
+  type SubtitleStyle,
+} from './BilingualSubtitleBar'
 
 interface VideoPlayerProps {
   episode: EpisodeItem
+  movieTitle?: string
+  imdbId?: string
+  isTv?: boolean
+  season?: number
+  episodeNumber?: number
   serverName?: string
   poster?: string
   initialTime?: number
@@ -76,13 +92,18 @@ function formatTime(sec: number): string {
 
 export function VideoPlayer({
   episode,
+  movieTitle = 'Phim',
+  imdbId,
+  isTv = false,
+  season = 1,
+  episodeNumber = 1,
   serverName = 'Server',
   poster,
   initialTime = 0,
   hasNextEpisode,
   canSwitchServer = false,
   hasZeroAdHlsServer = false,
-  autoSwitchEnabled = true,
+  autoSwitchEnabled = false,
   onToggleAutoSwitch,
   onAutoSwitchServer,
   onManualNextServer,
@@ -92,6 +113,7 @@ export function VideoPlayer({
   onNextEpisode,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const hideControlsTimer = useRef<number | null>(null)
@@ -101,9 +123,9 @@ export function VideoPlayer({
   const canPlayHls = Boolean(episode.m3u8Url)
   const canPlayEmbed = Boolean(episode.embedUrl)
   // Only disable sandbox on hosts that actively enforce "Please Disable Sandbox"
-  // Keep strict sandbox ON by default for KKPhim, NguonC, VidLink (HD/4K), and NontonGo!
+  // Keep strict sandbox ON by default for native KKPhim players!
   const isAntiSandboxEmbed = Boolean(
-    episode.embedUrl && /(vidfast|vidsrc)/i.test(episode.embedUrl),
+    episode.embedUrl && /(vidfast|vidsrc|vidlink)/i.test(episode.embedUrl),
   )
   const shouldStartInEmbed =
     !canPlayHls || (canPlayEmbed && isHlsHostKnownFailed(episode.m3u8Url))
@@ -148,11 +170,169 @@ export function VideoPlayer({
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false)
   const [showControls, setShowControls] = useState(true)
   const [showSettings, setShowSettings] = useState(false)
+  const [showMoreOptions, setShowMoreOptions] = useState(false)
   const [levels, setLevels] = useState<QualityLevel[]>([])
   const [currentLevel, setCurrentLevel] = useState<number>(-1)
   const [hudMessage, setHudMessage] = useState<string | null>(null)
   const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+  const [subMode, setSubMode] = useState<SubtitleMode>('bilingual')
+  const [subStyle, setSubStyle] = useState<SubtitleStyle>(DEFAULT_SUBTITLE_STYLE)
+  const [showSubCustomizer, setShowSubCustomizer] = useState(false)
+  const [embedSubSec, setEmbedSubSec] = useState(0)
+
+  useEffect(() => {
+    setSubStyle(getSubtitleStyle())
+  }, [])
+
+  const updateSubStyle = useCallback((patch: Partial<SubtitleStyle>) => {
+    setSubStyle((prev) => {
+      const next = { ...prev, ...patch }
+      saveSubtitleStyle(next)
+      return next
+    })
+  }, [])
+  const [embedSubRunning, setEmbedSubRunning] = useState(true)
+  const embedSyncedByPostMessageRef = useRef(false)
+  const vidFastStyleSentRef = useRef(false)
+  const toggleFullscreenRef = useRef<() => void>(() => {})
   const lastTapRef = useRef<{ time: number; x: number }>({ time: 0, x: 0 })
+
+  const { viCues, enCues, loading: subLoading } = useBilingualSubtitles({
+    imdbId,
+    isTv,
+    season,
+    episodeNumber,
+    enabled: subMode !== 'off',
+  })
+
+  // Hide VidFast's built-in .vf-subtitles (including its black text-shadow!) via official setStyle command
+  // with ZERO iframe reload!
+  const syncVidFastSubtitleStyle = useCallback(
+    (nextSubMode: SubtitleMode) => {
+      if (mode !== 'embed' || !episode.embedUrl?.includes('vidfast.vc')) return
+      try {
+        if (nextSubMode === 'bilingual') {
+          iframeRef.current?.contentWindow?.postMessage(
+            {
+              command: 'setStyle',
+              variables: {
+                'subtitle-color': 'transparent',
+                'subtitle-background': 'transparent',
+              },
+              css: '.vf-subtitles { opacity: 0 !important; visibility: hidden !important; display: none !important; text-shadow: none !important; }',
+            },
+            'https://player.vidfast.vc',
+          )
+        } else {
+          iframeRef.current?.contentWindow?.postMessage(
+            { command: 'setStyle' },
+            'https://player.vidfast.vc',
+          )
+        }
+      } catch {
+        // Ignore
+      }
+    },
+    [mode, episode.embedUrl],
+  )
+
+  useEffect(() => {
+    syncVidFastSubtitleStyle(subMode)
+  }, [subMode, syncVidFastSubtitleStyle])
+
+  // Auto-sync embed playback time from VidFast / VidLink postMessage events
+  useEffect(() => {
+    if (mode !== 'embed') return
+    embedSyncedByPostMessageRef.current = false
+    vidFastStyleSentRef.current = false
+    setEmbedSubSec(0)
+
+    const onMessage = (e: MessageEvent) => {
+      if (!/(vidfast|vidlink|vidsrc|nontongo)/i.test(e.origin || '')) return
+      let payload = e.data
+      if (typeof payload === 'string') {
+        try {
+          payload = JSON.parse(payload)
+        } catch {
+          return
+        }
+      }
+      if (!payload || typeof payload !== 'object') return
+
+      // Ensure VidFast's built-in sub is hidden as soon as its postMessage bridge wakes up
+      if (!vidFastStyleSentRef.current && e.origin.includes('vidfast.vc')) {
+        vidFastStyleSentRef.current = true
+        syncVidFastSubtitleStyle(subMode)
+      }
+
+      // Handle VidFast External Fullscreen button & double-click so BOTH iframe + Bilingual overlay enter fullscreen together!
+      if (
+        (payload as { type?: string }).type === 'vidfast:fullscreen-click' &&
+        (!iframeRef.current || e.source === iframeRef.current.contentWindow)
+      ) {
+        toggleFullscreenRef.current()
+        return
+      }
+
+      const data =
+        (payload as { data?: Record<string, unknown> }).data ??
+        (payload as Record<string, unknown>)
+
+      const ct =
+        typeof data.currentTime === 'number'
+          ? data.currentTime
+          : typeof data.time === 'number'
+            ? data.time
+            : null
+
+      if (ct !== null && Number.isFinite(ct) && ct >= 0) {
+        embedSyncedByPostMessageRef.current = true
+        setEmbedSubSec(ct)
+      }
+
+      const evt = typeof data.event === 'string' ? data.event.toLowerCase() : ''
+      if (evt === 'play' || evt === 'playing') {
+        setEmbedSubRunning(true)
+      } else if (evt === 'pause' || evt === 'ended') {
+        setEmbedSubRunning(false)
+      }
+    }
+
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [mode, episode.embedUrl, subMode, syncVidFastSubtitleStyle])
+
+  // Fallback gentle clock only if the embed player does not emit postMessage timeupdate
+  useEffect(() => {
+    if (mode !== 'embed' || subMode === 'off' || !embedSubRunning) return
+    const timer = window.setInterval(() => {
+      if (!embedSyncedByPostMessageRef.current) {
+        setEmbedSubSec((s) => s + 0.25)
+      }
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [mode, subMode, embedSubRunning])
+
+  const cycleSubMode = useCallback(() => {
+    setSubMode((prev) => {
+      const next: SubtitleMode = prev === 'off' ? 'bilingual' : 'off'
+      if (next === 'bilingual' && mode === 'embed') {
+        setEmbedSubRunning(true)
+      }
+      if (next === 'off') {
+        setEmbedSubRunning(false)
+      }
+      const label =
+        next === 'bilingual'
+          ? 'Song ngữ: Bật (Việt + Anh)'
+          : 'Song ngữ: Tắt (chỉ Tiếng Việt)'
+      setHudMessage(label)
+      window.setTimeout(() => {
+        setHudMessage((cur) => (cur === label ? null : cur))
+      }, 1200)
+      return next
+    })
+  }, [mode])
 
   const flashHud = useCallback((msg: string) => {
     setHudMessage(msg)
@@ -636,6 +816,21 @@ export function VideoPlayer({
     fallbackToVideoOrCss()
   }, [pseudoFullscreen])
 
+  toggleFullscreenRef.current = toggleFullscreen
+
+  // Keep VidFast's internal fullscreen icon synced with our container's fullscreen state
+  useEffect(() => {
+    if (mode !== 'embed' || !episode.embedUrl?.includes('vidfast.vc')) return
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'vidfast:fullscreen-state', fullscreen: Boolean(isFullscreen || pseudoFullscreen) },
+        'https://player.vidfast.vc',
+      )
+    } catch {
+      // Ignore
+    }
+  }, [mode, episode.embedUrl, isFullscreen, pseudoFullscreen])
+
   const togglePiP = useCallback(() => {
     const v = videoRef.current
     if (!v || !document.pictureInPictureEnabled) return
@@ -663,15 +858,22 @@ export function VideoPlayer({
     flashHud(`Tốc độ ${rate}x`)
   }
 
-  // Keyboard shortcuts (cinema ergonomics)
+  // Keyboard shortcuts (F fullscreen works in BOTH HLS and Embed so bilingual overlay stays visible!)
   useEffect(() => {
-    if (mode !== 'hls') return
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        toggleFullscreen()
+        return
+      }
+
+      if (mode !== 'hls') return
 
       switch (e.key.toLowerCase()) {
         case ' ':
@@ -702,10 +904,6 @@ export function VideoPlayer({
         case 'm':
           e.preventDefault()
           toggleMute()
-          break
-        case 'f':
-          e.preventDefault()
-          toggleFullscreen()
           break
         case 'p':
           e.preventDefault()
@@ -757,6 +955,7 @@ export function VideoPlayer({
               </div>
             )}
             <iframe
+              ref={iframeRef}
               key={`${effectiveEmbedSrc}-${effectiveSandbox ? 'sb' : 'open'}`}
               src={effectiveEmbedSrc}
               title={episode.name}
@@ -770,11 +969,29 @@ export function VideoPlayer({
               }
               allowFullScreen
               allow="autoplay *; fullscreen *; picture-in-picture *; encrypted-media *"
-              referrerPolicy="no-referrer"
+              referrerPolicy={
+                episode.embedUrl?.includes('vidfast.vc')
+                  ? 'strict-origin-when-cross-origin'
+                  : 'no-referrer'
+              }
               onLoad={() => {
                 clearEmbedWatchdog()
                 setEmbedLoading(false)
                 recordServerLoadTime(serverName, performance.now() - embedStartTimeRef.current)
+                if (episode.embedUrl?.includes('vidfast.vc')) {
+                  syncVidFastSubtitleStyle(subMode)
+                  try {
+                    iframeRef.current?.contentWindow?.postMessage(
+                      {
+                        type: 'vidfast:fullscreen-state',
+                        fullscreen: Boolean(isFullscreen || pseudoFullscreen),
+                      },
+                      'https://player.vidfast.vc',
+                    )
+                  } catch {
+                    // Ignore
+                  }
+                }
               }}
               onError={() => {
                 clearEmbedWatchdog()
@@ -784,6 +1001,17 @@ export function VideoPlayer({
                 }
               }}
               className="absolute inset-0 block h-full w-full border-0"
+            />
+            {/* Bilingual Subtitle Overlay directly on top of Embed player */}
+            <BilingualVideoOverlay
+              mode={subMode}
+              currentTime={embedSubSec}
+              offsetSec={0}
+              viCues={viCues}
+              enCues={enCues}
+              styleConfig={subStyle}
+              loading={subLoading}
+              isFullscreen={isFullscreen || pseudoFullscreen}
             />
           </div>
         ) : (
@@ -846,6 +1074,18 @@ export function VideoPlayer({
                 }
               }}
               className="absolute inset-0 h-full w-full bg-black object-contain"
+            />
+
+            {/* Bilingual Subtitle Overlay for HLS Video */}
+            <BilingualVideoOverlay
+              mode={subMode}
+              currentTime={currentTime}
+              offsetSec={0}
+              viCues={viCues}
+              enCues={enCues}
+              styleConfig={subStyle}
+              loading={subLoading}
+              isFullscreen={isFullscreen || pseudoFullscreen}
             />
 
             {/* Buffering Spinner */}
@@ -1115,175 +1355,334 @@ export function VideoPlayer({
         )}
       </div>
 
-      {/* Clean Player Control Strip */}
+      {/* Ultra-Clean 1-Row Player Control Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-1 text-xs text-zinc-400 sm:px-0">
         <div className="flex flex-wrap items-center gap-2">
-          {canPlayHls && canPlayEmbed && (
-            <div className="inline-flex rounded-lg bg-white/[0.06] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setFallbackNotice(null)
-                  setMode('hls')
-                }}
-                className={`rounded-md px-3 py-1 text-[11px] font-bold transition ${
-                  mode === 'hls' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                HLS Trực tiếp
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('embed')}
-                className={`rounded-md px-3 py-1 text-[11px] font-bold transition ${
-                  mode === 'embed' ? 'bg-emerald-400 text-[#06140f]' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Embed
-              </button>
-            </div>
-          )}
-
-          {mode === 'hls' ? (
-            <button
-              type="button"
-              onClick={() => setHlsAdBlock((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                hlsAdBlock
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {hlsAdBlock ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
-              <span>
-                {hlsAdBlock
-                  ? blockedAdSegments > 0
-                    ? `Chặn QC (${blockedAdSegments})`
-                    : 'Chặn QC: Bật'
-                  : 'Chặn QC: Tắt'}
-              </span>
-            </button>
-          ) : (
-            <>
-              {!isAntiSandboxEmbed ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setBackendEmbedShield((v) => !v)}
-                    title="Lọc bỏ script quảng cáo & popup trên Next.js Backend trước khi tải trình phát"
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-                      backendEmbedShield
-                        ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
-                        : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <Shield className="h-3.5 w-3.5" />
-                    <span>{backendEmbedShield ? 'Lọc QC Backend: Bật' : 'Lọc QC Backend: Tắt'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIframeSandbox((v) => !v)}
-                    title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác"
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                      iframeSandbox
-                        ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
-                        : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
-                    <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
-                  </button>
-                </>
-              ) : (
-                onOpenAdShield && (
-                  <button
-                    type="button"
-                    onClick={onOpenAdShield}
-                    title="Server này không cho phép Sandbox — dùng AdGuard DNS để chặn sạch 100% quảng cáo"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-400 hover:text-[#06140f]"
-                  >
-                    <Shield className="h-3.5 w-3.5" />
-                    <span>Chặn QC bằng DNS</span>
-                  </button>
-                )
-              )}
-
-              {hasZeroAdHlsServer && onSwitchToZeroAdHls && (
-                <button
-                  type="button"
-                  onClick={onSwitchToZeroAdHls}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/35 transition hover:bg-emerald-400 hover:text-[#06140f]"
-                >
-                  <Shield className="h-3.5 w-3.5" />
-                  <span>HLS 0% QC</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:bg-white/15 hover:text-white"
-              >
-                {isFullscreen || pseudoFullscreen ? (
-                  <Minimize className="h-3.5 w-3.5" />
-                ) : (
-                  <Maximize className="h-3.5 w-3.5" />
-                )}
-                <span>Toàn màn hình</span>
-              </button>
-            </>
-          )}
-
+          {/* 1. Bilingual Subtitles Toggle */}
           <button
             type="button"
-            onClick={toggleLowBandwidth}
-            title="Giảm bitrate khởi đầu, tăng chịu lỗi mạng chập chờn và tự hạ độ phân giải khi buffer đứng"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-              lowBandwidth
-                ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
-                : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+            onClick={cycleSubMode}
+            title="Bật phụ đề Song ngữ (Việt + Anh) đè trực tiếp lên khung phim"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              subMode === 'bilingual'
+                ? 'bg-emerald-400 text-[#06140f] shadow-[0_6px_18px_rgba(52,211,153,0.35)] hover:bg-emerald-300'
+                : 'bg-white/[0.07] text-zinc-200 hover:bg-white/14 hover:text-white'
             }`}
           >
-            <Gauge className="h-3.5 w-3.5" />
-            <span>
-              {lowBandwidth
-                ? `Mạng yếu: Bật${getNetworkLabel() && lowBandwidthPref === 'auto' ? ` (${getNetworkLabel()})` : ''}`
-                : 'Mạng yếu: Tắt'}
-            </span>
+            <Languages className="h-3.5 w-3.5" />
+            <span>{subMode === 'bilingual' ? 'Song ngữ: Bật' : 'Song ngữ'}</span>
           </button>
 
-          {canSwitchServer && (
-            <>
-              {onManualNextServer && (
-                <button
-                  type="button"
-                  onClick={onManualNextServer}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-[#06140f] transition hover:bg-emerald-300"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Đổi server nhanh
-                </button>
-              )}
-
-              {onToggleAutoSwitch && (
-                <button
-                  type="button"
-                  onClick={onToggleAutoSwitch}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-                    autoSwitchEnabled
-                      ? 'bg-emerald-400/15 text-emerald-300'
-                      : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  <Zap className="h-3 w-3" />
-                  {autoSwitchEnabled ? 'Tự chuyển: Bật' : 'Tự chuyển: Tắt'}
-                </button>
-              )}
-            </>
+          {/* 2. Quick Server Switch */}
+          {canSwitchServer && onManualNextServer && (
+            <button
+              type="button"
+              onClick={onManualNextServer}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#06140f]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Đổi server</span>
+            </button>
           )}
 
-          {fallbackNotice && <span className="font-semibold text-emerald-300">{fallbackNotice}</span>}
+          {/* 4. Compact "Tùy chọn" Popover for all advanced/technical toggles */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMoreOptions((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                showMoreOptions
+                  ? 'bg-white/15 text-white'
+                  : 'bg-white/[0.07] text-zinc-300 hover:bg-white/14 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Tùy chọn</span>
+              {lowBandwidth && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+            </button>
+
+            {showMoreOptions && (
+              <div className="modal-enter absolute bottom-12 left-0 z-30 w-72 space-y-1.5 rounded-2xl border border-emerald-400/20 bg-[#10151d]/96 p-2.5 text-xs shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+                {canPlayHls && canPlayEmbed && (
+                  <div className="space-y-1 rounded-xl bg-white/[0.04] p-1.5">
+                    <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      Kiểu trình phát
+                    </p>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFallbackNotice(null)
+                          setMode('hls')
+                          setShowMoreOptions(false)
+                        }}
+                        className={`rounded-lg px-2 py-1.5 text-left transition ${
+                          mode === 'hls'
+                            ? 'bg-emerald-400 text-[#06140f]'
+                            : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <p className="text-[11px] font-extrabold">Trực tiếp (HLS)</p>
+                        <p className={`text-[9.5px] leading-tight ${mode === 'hls' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
+                          Tự cắt QC, mượt hơn
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('embed')
+                          setShowMoreOptions(false)
+                        }}
+                        className={`rounded-lg px-2 py-1.5 text-left transition ${
+                          mode === 'embed'
+                            ? 'bg-emerald-400 text-[#06140f]'
+                            : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <p className="text-[11px] font-extrabold">Nhúng (Embed)</p>
+                        <p className={`text-[9.5px] leading-tight ${mode === 'embed' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
+                          Dự phòng khi HLS lỗi
+                        </p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowSubCustomizer((v) => !v)}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Languages className="h-3.5 w-3.5 text-emerald-400" />
+                    Chỉnh phụ đề (Cỡ, màu, vị trí)
+                  </span>
+                  <span className="text-[11px] font-extrabold text-emerald-400">
+                    {showSubCustomizer ? 'Ẩn' : 'Mở'}
+                  </span>
+                </button>
+
+                {showSubCustomizer && (
+                  <div className="space-y-3 rounded-xl border border-white/[0.08] bg-black/35 p-3">
+                    {/* Size */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-400">Kích thước chữ</span>
+                        <span className="font-bold text-emerald-300">{Math.round(subStyle.scale * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.7}
+                        max={1.6}
+                        step={0.05}
+                        value={subStyle.scale}
+                        onChange={(e) => updateSubStyle({ scale: parseFloat(e.target.value) })}
+                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                      />
+                    </div>
+
+                    {/* Height / bottom position */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-400">Độ cao phụ đề</span>
+                        <span className="font-bold text-emerald-300">{subStyle.bottomPct}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={35}
+                        step={1}
+                        value={subStyle.bottomPct}
+                        onChange={(e) => updateSubStyle({ bottomPct: parseInt(e.target.value, 10) })}
+                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                      />
+                    </div>
+
+                    {/* Background opacity */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-400">Độ đậm nền đen</span>
+                        <span className="font-bold text-emerald-300">{Math.round(subStyle.bgOpacity * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={0.9}
+                        step={0.05}
+                        value={subStyle.bgOpacity}
+                        onChange={(e) => updateSubStyle({ bgOpacity: parseFloat(e.target.value) })}
+                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                      />
+                    </div>
+
+                    {/* Fine-tune English sync */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-400">Khớp sub Anh</span>
+                        <span className="font-bold text-emerald-300">
+                          {subStyle.enOffsetSec >= 0
+                            ? `+${subStyle.enOffsetSec.toFixed(1)}s`
+                            : `${subStyle.enOffsetSec.toFixed(1)}s`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-5}
+                        max={5}
+                        step={0.2}
+                        value={subStyle.enOffsetSec}
+                        onChange={(e) => updateSubStyle({ enOffsetSec: parseFloat(e.target.value) })}
+                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                      />
+                    </div>
+
+                    {/* Vietnamese text color */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-zinc-400">Màu chữ Việt</span>
+                      <div className="flex items-center gap-1.5">
+                        {['#ffffff', '#fde047', '#6ee7b7', '#7dd3fc', '#fda4af'].map((c) => (
+                          <button
+                            key={`vi-${c}`}
+                            type="button"
+                            onClick={() => updateSubStyle({ viColor: c })}
+                            style={{ backgroundColor: c }}
+                            aria-label={c}
+                            className={`h-4 w-4 rounded-full transition ${
+                              subStyle.viColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* English text color */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-zinc-400">Màu chữ Anh</span>
+                      <div className="flex items-center gap-1.5">
+                        {['#a7f3d0', '#ffffff', '#fde047', '#93c5fd', '#d4d4d8'].map((c) => (
+                          <button
+                            key={`en-${c}`}
+                            type="button"
+                            onClick={() => updateSubStyle({ enColor: c })}
+                            style={{ backgroundColor: c }}
+                            aria-label={c}
+                            className={`h-4 w-4 rounded-full transition ${
+                              subStyle.enColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubStyle(DEFAULT_SUBTITLE_STYLE)
+                        saveSubtitleStyle(DEFAULT_SUBTITLE_STYLE)
+                      }}
+                      className="w-full rounded-lg bg-white/[0.06] py-1.5 text-[11px] font-bold text-zinc-300 transition hover:bg-white/12 hover:text-white"
+                    >
+                      Đặt lại mặc định
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={toggleLowBandwidth}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Gauge className="h-3.5 w-3.5 text-emerald-400" />
+                    Chế độ mạng yếu
+                  </span>
+                  <span className={`text-[11px] font-extrabold ${lowBandwidth ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                    {lowBandwidth ? (getNetworkLabel() && lowBandwidthPref === 'auto' ? getNetworkLabel() : 'Bật') : 'Tắt'}
+                  </span>
+                </button>
+
+                {mode === 'hls' ? (
+                  <button
+                    type="button"
+                    onClick={() => setHlsAdBlock((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {hlsAdBlock ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
+                      Chặn QC HLS {blockedAdSegments > 0 ? `(${blockedAdSegments})` : ''}
+                    </span>
+                    <span className={`text-[11px] font-extrabold ${hlsAdBlock ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                      {hlsAdBlock ? 'Bật' : 'Tắt'}
+                    </span>
+                  </button>
+                ) : !isAntiSandboxEmbed ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIframeSandbox((v) => !v)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {iframeSandbox ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
+                        Chặn mở app
+                      </span>
+                      <span className={`text-[11px] font-extrabold ${iframeSandbox ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                        {iframeSandbox ? 'Bật' : 'Tắt'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBackendEmbedShield((v) => !v)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                        Lọc QC Backend
+                      </span>
+                      <span className={`text-[11px] font-extrabold ${backendEmbedShield ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                        {backendEmbedShield ? 'Bật' : 'Tắt'}
+                      </span>
+                    </button>
+                  </>
+                ) : (
+                  onOpenAdShield && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreOptions(false)
+                        onOpenAdShield()
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-emerald-300 transition hover:bg-emerald-500/15"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Shield className="h-3.5 w-3.5" />
+                        Chặn QC bằng DNS
+                      </span>
+                      <span className="text-[11px]">Mở →</span>
+                    </button>
+                  )
+                )}
+
+                {mode === 'embed' && hasZeroAdHlsServer && onSwitchToZeroAdHls && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreOptions(false)
+                      onSwitchToZeroAdHls()
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl bg-emerald-500/15 px-3 py-2 text-left font-bold text-emerald-300 transition hover:bg-emerald-400 hover:text-[#06140f]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Shield className="h-3.5 w-3.5" />
+                      Chuyển nguồn 0% QC
+                    </span>
+                    <span className="text-[11px]">→</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {mode === 'hls' && (

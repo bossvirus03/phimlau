@@ -51,8 +51,8 @@ export const MovieCard = memo(function MovieCard({
         visible ? 'scroll-reveal-visible' : ''
       }`}
     >
-      {/* Pure-GPU Hover Lift + Light-Sheen Poster */}
-      <div className="card-sheen relative aspect-[2/3] w-full overflow-hidden rounded-[22px] bg-[#11161a] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:ring-emerald-400/70">
+      {/* Vivid High-Contrast Poster with Specular Rim & Gold/Emerald Accents */}
+      <div className="card-sheen relative aspect-[2/3] w-full overflow-hidden rounded-[22px] bg-[#111824] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.9)] ring-1 ring-white/12 transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[0_24px_50px_-10px_rgba(16,185,129,0.38),0_16px_32px_rgba(0,0,0,0.92)] group-hover:ring-emerald-400/80">
         {!imgLoaded && !imgError && <div className="skeleton-shimmer absolute inset-0" />}
 
         {!imgError && movie.posterUrl ? (
@@ -64,7 +64,7 @@ export const MovieCard = memo(function MovieCard({
             referrerPolicy="no-referrer"
             onLoad={() => setImgLoaded(true)}
             onError={() => setImgError(true)}
-            className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-106 ${
+            className={`h-full w-full object-cover saturate-[1.08] transition-transform duration-500 ease-out group-hover:scale-106 ${
               imgLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -97,13 +97,13 @@ export const MovieCard = memo(function MovieCard({
           </span>
         )}
 
-        {/* Top-Right Score / Provider Pill */}
+        {/* Top-Right Warm Gold Score / Provider Pill */}
         {showProviderBadge ? (
           <span className="absolute top-2.5 right-2.5 z-10 rounded-xl bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-[#06140f]">
             {getProviderById(movie.providerId).name}
           </span>
         ) : movie.tmdbScore ? (
-          <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-0.5 rounded-xl bg-black/75 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 transition-colors duration-200 group-hover:bg-emerald-400 group-hover:text-[#06140f]">
+          <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-0.5 rounded-xl bg-black/78 px-2 py-0.5 text-[10.5px] font-black text-amber-300 ring-1 ring-amber-400/40 transition-colors duration-200 group-hover:bg-amber-400 group-hover:text-[#161004]">
             <Star className="h-2.5 w-2.5 fill-current" />
             {movie.tmdbScore.toFixed(1)}
           </span>

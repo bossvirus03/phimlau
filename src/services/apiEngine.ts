@@ -19,14 +19,6 @@ export const BUILTIN_PROVIDERS: ProviderConfig[] = [
     description: 'Nguồn chính — hỗ trợ HLS .m3u8 trực tiếp siêu mượt, cập nhật nhanh',
     supportsHls: true,
   },
-  {
-    id: 'nguonc',
-    name: 'NguonC',
-    baseUrl: 'https://phim.nguonc.com',
-    type: 'nguonc',
-    description: 'Nguồn dự phòng — kho 34.000+ phim, tự động chuyển khi cần',
-    supportsHls: false,
-  },
 ]
 
 export const DEFAULT_GENRES: GenreItem[] = [

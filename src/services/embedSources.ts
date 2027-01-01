@@ -25,77 +25,33 @@ export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
       const id = tmdbId || imdbId
       if (!id) return null
       return isTv
-        ? `https://player.vidfast.vc/tv/${id}/${season}/${episode}?autoPlay=true&theme=34d399&sub=vi&nextButton=true&autoNext=true`
-        : `https://player.vidfast.vc/movie/${id}?autoPlay=true&theme=34d399&sub=vi`
+        ? `https://player.vidfast.vc/tv/${id}/${season}/${episode}?autoPlay=true&theme=34d399&sub=vi&nextButton=true&autoNext=true&fullscreenBehavior=external`
+        : `https://player.vidfast.vc/movie/${id}?autoPlay=true&theme=34d399&sub=vi&fullscreenBehavior=external`
     },
   },
   {
     id: 'vidlink',
     name: 'VidLink',
-    badge: 'HD/4K · Ít QC',
-    description: 'Trình phát HD/4K hiện đại, hỗ trợ Sandbox chặn mở app & popup',
+    badge: 'HD/4K',
+    description: 'Trình phát HD/4K hiện đại, mặc định phụ đề Việt & giao diện xanh ngọc',
     buildUrl: ({ tmdbId, isTv, season, episode }) => {
       if (!tmdbId) return null
       return isTv
-        ? `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?autoplay=true`
-        : `https://vidlink.pro/movie/${tmdbId}?autoplay=true`
-    },
-  },
-  {
-    id: 'nontongo',
-    name: 'NontonGo',
-    badge: 'HD · Multi-Sub',
-    description: 'Nguồn phát ổn định khu vực châu Á, hỗ trợ phụ đề Việt/Anh & Sandbox',
-    buildUrl: ({ tmdbId, isTv, season, episode }) => {
-      if (!tmdbId) return null
-      return isTv
-        ? `https://www.nontongo.win/embed/tv/${tmdbId}/${season}/${episode}`
-        : `https://www.nontongo.win/embed/movie/${tmdbId}`
+        ? `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?autoplay=true&primaryColor=34d399&secondaryColor=10b981&sub=vi`
+        : `https://vidlink.pro/movie/${tmdbId}?autoplay=true&primaryColor=34d399&secondaryColor=10b981&sub=vi`
     },
   },
   {
     id: 'vidsrcto',
     name: 'VidSrc.to',
     badge: 'Multi-Server',
-    description: 'Kho phim quốc tế lớn, có nhiều server dự phòng bên trong',
+    description: 'Kho phim quốc tế lớn, mặc định phụ đề Việt, nhiều server dự phòng',
     buildUrl: ({ tmdbId, imdbId, isTv, season, episode }) => {
       const id = tmdbId || imdbId
       if (!id) return null
       return isTv
-        ? `https://vidsrc.to/embed/tv/${id}/${season}/${episode}`
-        : `https://vidsrc.to/embed/movie/${id}`
-    },
-  },
-  {
-    id: 'vidsrcme',
-    name: 'VidSrc.me',
-    badge: 'Ổn định',
-    description: 'Nguồn dự phòng lâu đời, hỗ trợ cả TMDB & IMDb',
-    buildUrl: ({ tmdbId, imdbId, isTv, season, episode }) => {
-      if (tmdbId) {
-        return isTv
-          ? `https://vidsrc.me/embed/tv?tmdb=${tmdbId}&season=${season}&episode=${episode}`
-          : `https://vidsrc.me/embed/movie?tmdb=${tmdbId}`
-      }
-      if (imdbId) {
-        return isTv
-          ? `https://vidsrc.me/embed/tv?imdb=${imdbId}&season=${season}&episode=${episode}`
-          : `https://vidsrc.me/embed/movie?imdb=${imdbId}`
-      }
-      return null
-    },
-  },
-  {
-    id: 'vidsrccc',
-    name: 'VidSrc.cc',
-    badge: 'HD',
-    description: 'Trình phát chất lượng cao, hỗ trợ chuyển tập nhanh',
-    buildUrl: ({ tmdbId, imdbId, isTv, season, episode }) => {
-      const id = tmdbId || imdbId
-      if (!id) return null
-      return isTv
-        ? `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`
-        : `https://vidsrc.cc/v2/embed/movie/${id}`
+        ? `https://vidsrc.to/embed/tv/${id}/${season}/${episode}?ds_lang=vi`
+        : `https://vidsrc.to/embed/movie/${id}?ds_lang=vi`
     },
   },
 ]

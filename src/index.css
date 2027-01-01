@@ -9,8 +9,8 @@
   }
 
   body {
-    background-color: #05070a;
-    color: #f4f4f6;
+    background-color: #06090f;
+    color: #f4f6fa;
     overflow-x: hidden;
     overscroll-behavior-y: none;
   }
@@ -22,30 +22,94 @@
 }
 
 /* =========================================================
-   STATIC ZERO-COST EMERALD CINEMA ATMOSPHERE
+   RICH HIGH-CONTRAST EMERALD CINEMA ATMOSPHERE (0% LAG)
    ========================================================= */
 .emerald-aurora {
   position: relative;
-  background-color: #05070a;
-  background-image:
-    radial-gradient(ellipse 65% 42% at 15% -5%, rgba(16, 185, 129, 0.16), transparent 65%),
-    radial-gradient(ellipse 48% 36% at 88% 12%, rgba(45, 212, 191, 0.1), transparent 65%),
-    radial-gradient(ellipse 55% 32% at 50% 100%, rgba(5, 150, 105, 0.09), transparent 70%);
+  background-color: #06090f;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
-/* =========================================================
-   STYLIZED HOLLOW RANK TYPOGRAPHY (01 - 10)
-   ========================================================= */
-.rank-stroke {
-  -webkit-text-stroke: 2px rgba(52, 211, 153, 0.42);
-  color: transparent;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+/* Pure GPU-composited animated gradient waves (radial-gradient only, ZERO filter: blur = silky 120fps!) */
+@keyframes auroraFlowA {
+  0% {
+    transform: translate3d(-20%, -14%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(18%, 10%, 0) scale(1.18);
+  }
+  66% {
+    transform: translate3d(-6%, 22%, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(-20%, -14%, 0) scale(1);
+  }
 }
 
-.group:hover .rank-stroke {
-  -webkit-text-stroke: 2px rgba(110, 231, 183, 0.95);
-  color: rgba(52, 211, 153, 0.16);
-  transform: translate3d(0, -6px, 0);
+@keyframes auroraFlowB {
+  0% {
+    transform: translate3d(20%, 14%, 0) scale(1.08);
+  }
+  50% {
+    transform: translate3d(-22%, -16%, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(20%, 14%, 0) scale(1.08);
+  }
+}
+
+@keyframes auroraFlowC {
+  0% {
+    transform: translate3d(-15%, 18%, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(18%, -14%, 0) rotate(16deg) scale(1.16);
+  }
+  100% {
+    transform: translate3d(-15%, 18%, 0) rotate(0deg) scale(1);
+  }
+}
+
+.aurora-wave-a {
+  background: radial-gradient(
+    ellipse 42% 42% at 50% 50%,
+    rgba(16, 185, 129, 0.44) 0%,
+    rgba(52, 211, 153, 0.16) 36%,
+    transparent 62%
+  );
+  animation: auroraFlowA 8.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-wave-b {
+  background: radial-gradient(
+    ellipse 42% 42% at 50% 50%,
+    rgba(6, 182, 212, 0.36) 0%,
+    rgba(45, 212, 191, 0.14) 38%,
+    transparent 62%
+  );
+  animation: auroraFlowB 10.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-wave-c {
+  background: radial-gradient(
+    ellipse 38% 36% at 50% 50%,
+    rgba(163, 230, 53, 0.22) 0%,
+    rgba(16, 185, 129, 0.12) 40%,
+    transparent 62%
+  );
+  animation: auroraFlowC 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Machined Obsidian Glass Surface with Specular Top Edge */
+.cinema-surface {
+  background: linear-gradient(180deg, rgba(20, 27, 38, 0.92) 0%, rgba(11, 16, 24, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 44px -12px rgba(0, 0, 0, 0.85);
 }
 
 /* =========================================================
@@ -111,10 +175,10 @@
 @keyframes heroCardFloat {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(-0.6deg);
+    transform: translate3d(0, 0, 0) rotate(-0.8deg);
   }
   50% {
-    transform: translate3d(0, -8px, 0) rotate(0.6deg);
+    transform: translate3d(0, -8px, 0) rotate(0.8deg);
   }
 }
 
@@ -209,7 +273,7 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* Kinetic Sheen Sweep for Primary CTA Buttons (hover-only) */
+/* Kinetic Sheen Sweep for Primary CTA Buttons */
 @keyframes sheenSweep {
   0% {
     transform: translate3d(-140%, 0, 0) skewX(-20deg);
@@ -233,7 +297,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.5),
     transparent
   );
   transform: translate3d(-140%, 0, 0) skewX(-20deg);
@@ -256,9 +320,9 @@
   z-index: 15;
   background: linear-gradient(
     115deg,
-    transparent 26%,
-    rgba(110, 231, 183, 0.14) 48%,
-    rgba(255, 255, 255, 0.16) 52%,
+    transparent 24%,
+    rgba(110, 231, 183, 0.2) 48%,
+    rgba(255, 255, 255, 0.22) 52%,
     transparent 74%
   );
   transform: translate3d(-135%, 0, 0);
@@ -285,7 +349,7 @@
 }
 
 .text-emerald-gradient {
-  background: linear-gradient(110deg, #a7f3d0 0%, #34d399 45%, #2dd4bf 100%);
+  background: linear-gradient(110deg, #bef264 0%, #34d399 48%, #22d3ee 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -302,12 +366,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.72);
+  background: rgba(52, 211, 153, 0.8);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -330,15 +394,17 @@
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #0e1318 25%,
-    #182527 50%,
-    #0e1318 75%
+    #101620 25%,
+    #1b2a30 50%,
+    #101620 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.45s infinite linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .aurora-wave-a,
+  .aurora-wave-b,
   .hero-fade,
   .hero-card-float,
   .animate-float-cue {
