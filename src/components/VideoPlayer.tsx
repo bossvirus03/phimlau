@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createAdBlockHlsLoader } from '../services/adBlocker'
 import {
   isHlsHostKnownFailed,
@@ -929,8 +930,8 @@ export function VideoPlayer({
         className={`${
           pseudoFullscreen
             ? 'fixed inset-0 z-[100] h-dvh w-screen rounded-none'
-            : 'relative aspect-video w-full rounded-none sm:rounded-xl'
-        } overflow-hidden bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none ${
+            : 'relative aspect-video w-full rounded-none sm:rounded-[26px]'
+        } overflow-hidden bg-black shadow-[0_24px_70px_rgba(0,0,0,0.82)] ring-1 ring-white/[0.09] select-none ${
           mode === 'hls' && !showControls && isPlaying ? 'cursor-none' : ''
         }`}
       >
@@ -1355,21 +1356,21 @@ export function VideoPlayer({
         )}
       </div>
 
-      {/* Ultra-Clean 1-Row Player Control Strip */}
+      {/* Ultra-Clean 1-Row Player Control Strip (Mobile-Safe: never overflows!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-1 text-xs text-zinc-400 sm:px-0">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           {/* 1. Bilingual Subtitles Toggle */}
           <button
             type="button"
             onClick={cycleSubMode}
             title="Bật phụ đề Song ngữ (Việt + Anh) đè trực tiếp lên khung phim"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[11.5px] font-bold transition sm:flex-none sm:px-4 sm:text-xs ${
               subMode === 'bilingual'
-                ? 'bg-emerald-400 text-[#06140f] shadow-[0_6px_18px_rgba(52,211,153,0.35)] hover:bg-emerald-300'
+                ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e] shadow-[0_6px_18px_rgba(52,211,153,0.3)] hover:brightness-105'
                 : 'bg-white/[0.07] text-zinc-200 hover:bg-white/14 hover:text-white'
             }`}
           >
-            <Languages className="h-3.5 w-3.5" />
+            <Languages className="h-3.5 w-3.5 shrink-0" />
             <span>{subMode === 'bilingual' ? 'Song ngữ: Bật' : 'Song ngữ'}</span>
           </button>
 
@@ -1378,310 +1379,345 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={onManualNextServer}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#06140f]"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.07] px-3 py-2 text-[11.5px] font-bold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#05140e] sm:flex-none sm:px-4 sm:text-xs"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
               <span>Đổi server</span>
             </button>
           )}
 
-          {/* 4. Compact "Tùy chọn" Popover for all advanced/technical toggles */}
-          <div className="relative">
+          {/* 3. Compact "Tùy chọn" — Bottom Sheet on Mobile, Popover on Desktop (never clips off-screen!) */}
+          <div className="relative flex-1 sm:flex-none">
             <button
               type="button"
               onClick={() => setShowMoreOptions((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              className={`inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[11.5px] font-bold transition sm:w-auto sm:px-4 sm:text-xs ${
                 showMoreOptions
                   ? 'bg-white/15 text-white'
                   : 'bg-white/[0.07] text-zinc-300 hover:bg-white/14 hover:text-white'
               }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
               <span>Tùy chọn</span>
               {lowBandwidth && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
             </button>
 
-            {showMoreOptions && (
-              <div className="modal-enter absolute bottom-12 left-0 z-30 w-72 space-y-1.5 rounded-2xl border border-emerald-400/20 bg-[#10151d]/96 p-2.5 text-xs shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-                {canPlayHls && canPlayEmbed && (
-                  <div className="space-y-1 rounded-xl bg-white/[0.04] p-1.5">
-                    <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                      Kiểu trình phát
-                    </p>
-                    <div className="grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFallbackNotice(null)
-                          setMode('hls')
-                          setShowMoreOptions(false)
-                        }}
-                        className={`rounded-lg px-2 py-1.5 text-left transition ${
-                          mode === 'hls'
-                            ? 'bg-emerald-400 text-[#06140f]'
-                            : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <p className="text-[11px] font-extrabold">Trực tiếp (HLS)</p>
-                        <p className={`text-[9.5px] leading-tight ${mode === 'hls' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
-                          Tự cắt QC, mượt hơn
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMode('embed')
-                          setShowMoreOptions(false)
-                        }}
-                        className={`rounded-lg px-2 py-1.5 text-left transition ${
-                          mode === 'embed'
-                            ? 'bg-emerald-400 text-[#06140f]'
-                            : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <p className="text-[11px] font-extrabold">Nhúng (Embed)</p>
-                        <p className={`text-[9.5px] leading-tight ${mode === 'embed' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
-                          Dự phòng khi HLS lỗi
-                        </p>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowSubCustomizer((v) => !v)}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Languages className="h-3.5 w-3.5 text-emerald-400" />
-                    Chỉnh phụ đề (Cỡ, màu, vị trí)
-                  </span>
-                  <span className="text-[11px] font-extrabold text-emerald-400">
-                    {showSubCustomizer ? 'Ẩn' : 'Mở'}
-                  </span>
-                </button>
-
-                {showSubCustomizer && (
-                  <div className="space-y-3 rounded-xl border border-white/[0.08] bg-black/35 p-3">
-                    {/* Size */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-400">Kích thước chữ</span>
-                        <span className="font-bold text-emerald-300">{Math.round(subStyle.scale * 100)}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.7}
-                        max={1.6}
-                        step={0.05}
-                        value={subStyle.scale}
-                        onChange={(e) => updateSubStyle({ scale: parseFloat(e.target.value) })}
-                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
-                      />
-                    </div>
-
-                    {/* Height / bottom position */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-400">Độ cao phụ đề</span>
-                        <span className="font-bold text-emerald-300">{subStyle.bottomPct}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={5}
-                        max={35}
-                        step={1}
-                        value={subStyle.bottomPct}
-                        onChange={(e) => updateSubStyle({ bottomPct: parseInt(e.target.value, 10) })}
-                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
-                      />
-                    </div>
-
-                    {/* Background opacity */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-400">Độ đậm nền đen</span>
-                        <span className="font-bold text-emerald-300">{Math.round(subStyle.bgOpacity * 100)}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={0.9}
-                        step={0.05}
-                        value={subStyle.bgOpacity}
-                        onChange={(e) => updateSubStyle({ bgOpacity: parseFloat(e.target.value) })}
-                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
-                      />
-                    </div>
-
-                    {/* Fine-tune English sync */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-400">Khớp sub Anh</span>
-                        <span className="font-bold text-emerald-300">
-                          {subStyle.enOffsetSec >= 0
-                            ? `+${subStyle.enOffsetSec.toFixed(1)}s`
-                            : `${subStyle.enOffsetSec.toFixed(1)}s`}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={-5}
-                        max={5}
-                        step={0.2}
-                        value={subStyle.enOffsetSec}
-                        onChange={(e) => updateSubStyle({ enOffsetSec: parseFloat(e.target.value) })}
-                        className="h-1.5 w-full cursor-pointer accent-emerald-400"
-                      />
-                    </div>
-
-                    {/* Vietnamese text color */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-zinc-400">Màu chữ Việt</span>
-                      <div className="flex items-center gap-1.5">
-                        {['#ffffff', '#fde047', '#6ee7b7', '#7dd3fc', '#fda4af'].map((c) => (
-                          <button
-                            key={`vi-${c}`}
-                            type="button"
-                            onClick={() => updateSubStyle({ viColor: c })}
-                            style={{ backgroundColor: c }}
-                            aria-label={c}
-                            className={`h-4 w-4 rounded-full transition ${
-                              subStyle.viColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* English text color */}
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-zinc-400">Màu chữ Anh</span>
-                      <div className="flex items-center gap-1.5">
-                        {['#a7f3d0', '#ffffff', '#fde047', '#93c5fd', '#d4d4d8'].map((c) => (
-                          <button
-                            key={`en-${c}`}
-                            type="button"
-                            onClick={() => updateSubStyle({ enColor: c })}
-                            style={{ backgroundColor: c }}
-                            aria-label={c}
-                            className={`h-4 w-4 rounded-full transition ${
-                              subStyle.enColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubStyle(DEFAULT_SUBTITLE_STYLE)
-                        saveSubtitleStyle(DEFAULT_SUBTITLE_STYLE)
-                      }}
-                      className="w-full rounded-lg bg-white/[0.06] py-1.5 text-[11px] font-bold text-zinc-300 transition hover:bg-white/12 hover:text-white"
-                    >
-                      Đặt lại mặc định
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={toggleLowBandwidth}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Gauge className="h-3.5 w-3.5 text-emerald-400" />
-                    Chế độ mạng yếu
-                  </span>
-                  <span className={`text-[11px] font-extrabold ${lowBandwidth ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                    {lowBandwidth ? (getNetworkLabel() && lowBandwidthPref === 'auto' ? getNetworkLabel() : 'Bật') : 'Tắt'}
-                  </span>
-                </button>
-
-                {mode === 'hls' ? (
-                  <button
-                    type="button"
-                    onClick={() => setHlsAdBlock((v) => !v)}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {hlsAdBlock ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
-                      Chặn QC HLS {blockedAdSegments > 0 ? `(${blockedAdSegments})` : ''}
-                    </span>
-                    <span className={`text-[11px] font-extrabold ${hlsAdBlock ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                      {hlsAdBlock ? 'Bật' : 'Tắt'}
-                    </span>
-                  </button>
-                ) : !isAntiSandboxEmbed ? (
+            {showMoreOptions &&
+              typeof document !== 'undefined' &&
+              (() => {
+                const optionsBody = (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setIframeSandbox((v) => !v)}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        {iframeSandbox ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
-                        Chặn mở app
-                      </span>
-                      <span className={`text-[11px] font-extrabold ${iframeSandbox ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                        {iframeSandbox ? 'Bật' : 'Tắt'}
-                      </span>
-                    </button>
+                    <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+                    {canPlayHls && canPlayEmbed && (
+                      <div className="space-y-1 rounded-xl bg-white/[0.04] p-1.5">
+                        <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                          Kiểu trình phát
+                        </p>
+                        <div className="grid grid-cols-2 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFallbackNotice(null)
+                              setMode('hls')
+                              setShowMoreOptions(false)
+                            }}
+                            className={`rounded-lg px-2 py-1.5 text-left transition ${
+                              mode === 'hls'
+                                ? 'bg-emerald-400 text-[#06140f]'
+                                : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <p className="text-[11px] font-extrabold">Trực tiếp (HLS)</p>
+                            <p className={`text-[9.5px] leading-tight ${mode === 'hls' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
+                              Tự cắt QC, mượt hơn
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMode('embed')
+                              setShowMoreOptions(false)
+                            }}
+                            className={`rounded-lg px-2 py-1.5 text-left transition ${
+                              mode === 'embed'
+                                ? 'bg-emerald-400 text-[#06140f]'
+                                : 'bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <p className="text-[11px] font-extrabold">Nhúng (Embed)</p>
+                            <p className={`text-[9.5px] leading-tight ${mode === 'embed' ? 'text-[#06140f]/80' : 'text-zinc-500'}`}>
+                              Dự phòng khi HLS lỗi
+                            </p>
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => setBackendEmbedShield((v) => !v)}
+                      onClick={() => setShowSubCustomizer((v) => !v)}
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                        Lọc QC Backend
+                        <Languages className="h-3.5 w-3.5 text-emerald-400" />
+                        Chỉnh phụ đề (Cỡ, màu, vị trí)
                       </span>
-                      <span className={`text-[11px] font-extrabold ${backendEmbedShield ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                        {backendEmbedShield ? 'Bật' : 'Tắt'}
+                      <span className="text-[11px] font-extrabold text-emerald-400">
+                        {showSubCustomizer ? 'Ẩn' : 'Mở'}
                       </span>
                     </button>
+
+                    {showSubCustomizer && (
+                      <div className="space-y-3 rounded-xl border border-white/[0.08] bg-black/35 p-3">
+                        {/* Size */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-zinc-400">Kích thước chữ</span>
+                            <span className="font-bold text-emerald-300">{Math.round(subStyle.scale * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.7}
+                            max={1.6}
+                            step={0.05}
+                            value={subStyle.scale}
+                            onChange={(e) => updateSubStyle({ scale: parseFloat(e.target.value) })}
+                            className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                          />
+                        </div>
+
+                        {/* Height / bottom position */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-zinc-400">Độ cao phụ đề</span>
+                            <span className="font-bold text-emerald-300">{subStyle.bottomPct}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={5}
+                            max={35}
+                            step={1}
+                            value={subStyle.bottomPct}
+                            onChange={(e) => updateSubStyle({ bottomPct: parseInt(e.target.value, 10) })}
+                            className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                          />
+                        </div>
+
+                        {/* Background opacity */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-zinc-400">Độ đậm nền đen</span>
+                            <span className="font-bold text-emerald-300">{Math.round(subStyle.bgOpacity * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={0.9}
+                            step={0.05}
+                            value={subStyle.bgOpacity}
+                            onChange={(e) => updateSubStyle({ bgOpacity: parseFloat(e.target.value) })}
+                            className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                          />
+                        </div>
+
+                        {/* Fine-tune English sync */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-zinc-400">Khớp sub Anh</span>
+                            <span className="font-bold text-emerald-300">
+                              {subStyle.enOffsetSec >= 0
+                                ? `+${subStyle.enOffsetSec.toFixed(1)}s`
+                                : `${subStyle.enOffsetSec.toFixed(1)}s`}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-5}
+                            max={5}
+                            step={0.2}
+                            value={subStyle.enOffsetSec}
+                            onChange={(e) => updateSubStyle({ enOffsetSec: parseFloat(e.target.value) })}
+                            className="h-1.5 w-full cursor-pointer accent-emerald-400"
+                          />
+                        </div>
+
+                        {/* Vietnamese text color */}
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] text-zinc-400">Màu chữ Việt</span>
+                          <div className="flex items-center gap-1.5">
+                            {['#ffffff', '#fde047', '#6ee7b7', '#7dd3fc', '#fda4af'].map((c) => (
+                              <button
+                                key={`vi-${c}`}
+                                type="button"
+                                onClick={() => updateSubStyle({ viColor: c })}
+                                style={{ backgroundColor: c }}
+                                aria-label={c}
+                                className={`h-4 w-4 rounded-full transition ${
+                                  subStyle.viColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* English text color */}
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] text-zinc-400">Màu chữ Anh</span>
+                          <div className="flex items-center gap-1.5">
+                            {['#a7f3d0', '#ffffff', '#fde047', '#93c5fd', '#d4d4d8'].map((c) => (
+                              <button
+                                key={`en-${c}`}
+                                type="button"
+                                onClick={() => updateSubStyle({ enColor: c })}
+                                style={{ backgroundColor: c }}
+                                aria-label={c}
+                                className={`h-4 w-4 rounded-full transition ${
+                                  subStyle.enColor === c ? 'scale-115 ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#10151d]' : 'opacity-75 hover:opacity-100'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubStyle(DEFAULT_SUBTITLE_STYLE)
+                            saveSubtitleStyle(DEFAULT_SUBTITLE_STYLE)
+                          }}
+                          className="w-full rounded-full bg-white/[0.06] py-1.5 text-[11px] font-bold text-zinc-300 transition hover:bg-white/12 hover:text-white"
+                        >
+                          Đặt lại mặc định
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={toggleLowBandwidth}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Gauge className="h-3.5 w-3.5 text-emerald-400" />
+                        Chế độ mạng yếu
+                      </span>
+                      <span className={`text-[11px] font-extrabold ${lowBandwidth ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                        {lowBandwidth ? (getNetworkLabel() && lowBandwidthPref === 'auto' ? getNetworkLabel() : 'Bật') : 'Tắt'}
+                      </span>
+                    </button>
+
+                    {mode === 'hls' ? (
+                      <button
+                        type="button"
+                        onClick={() => setHlsAdBlock((v) => !v)}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {hlsAdBlock ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
+                          Chặn QC HLS {blockedAdSegments > 0 ? `(${blockedAdSegments})` : ''}
+                        </span>
+                        <span className={`text-[11px] font-extrabold ${hlsAdBlock ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                          {hlsAdBlock ? 'Bật' : 'Tắt'}
+                        </span>
+                      </button>
+                    ) : !isAntiSandboxEmbed ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setIframeSandbox((v) => !v)}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            {iframeSandbox ? <Shield className="h-3.5 w-3.5 text-emerald-400" /> : <ShieldOff className="h-3.5 w-3.5 text-zinc-500" />}
+                            Chặn mở app
+                          </span>
+                          <span className={`text-[11px] font-extrabold ${iframeSandbox ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                            {iframeSandbox ? 'Bật' : 'Tắt'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setBackendEmbedShield((v) => !v)}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-zinc-200 transition hover:bg-white/[0.08]"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                            Lọc QC Backend
+                          </span>
+                          <span className={`text-[11px] font-extrabold ${backendEmbedShield ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                            {backendEmbedShield ? 'Bật' : 'Tắt'}
+                          </span>
+                        </button>
+                      </>
+                    ) : (
+                      onOpenAdShield && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreOptions(false)
+                            onOpenAdShield()
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-emerald-300 transition hover:bg-emerald-500/15"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Shield className="h-3.5 w-3.5" />
+                            Chặn QC bằng DNS
+                          </span>
+                          <span className="text-[11px]">Mở →</span>
+                        </button>
+                      )
+                    )}
+
+                    {mode === 'embed' && hasZeroAdHlsServer && onSwitchToZeroAdHls && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreOptions(false)
+                          onSwitchToZeroAdHls()
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl bg-emerald-500/15 px-3 py-2 text-left font-bold text-emerald-300 transition hover:bg-emerald-400 hover:text-[#06140f]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Shield className="h-3.5 w-3.5" />
+                          Chuyển nguồn 0% QC
+                        </span>
+                        <span className="text-[11px]">→</span>
+                      </button>
+                    )}
                   </>
-                ) : (
-                  onOpenAdShield && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreOptions(false)
-                        onOpenAdShield()
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-emerald-300 transition hover:bg-emerald-500/15"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Shield className="h-3.5 w-3.5" />
-                        Chặn QC bằng DNS
-                      </span>
-                      <span className="text-[11px]">Mở →</span>
-                    </button>
-                  )
-                )}
+                )
 
-                {mode === 'embed' && hasZeroAdHlsServer && onSwitchToZeroAdHls && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreOptions(false)
-                      onSwitchToZeroAdHls()
-                    }}
-                    className="flex w-full items-center justify-between rounded-xl bg-emerald-500/15 px-3 py-2 text-left font-bold text-emerald-300 transition hover:bg-emerald-400 hover:text-[#06140f]"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Shield className="h-3.5 w-3.5" />
-                      Chuyển nguồn 0% QC
-                    </span>
-                    <span className="text-[11px]">→</span>
-                  </button>
-                )}
-              </div>
-            )}
+                const isMobileSheet = window.matchMedia('(max-width: 639px)').matches
+                if (isMobileSheet) {
+                  return createPortal(
+                    <div
+                      onClick={() => setShowMoreOptions(false)}
+                      className="backdrop-enter fixed inset-0 z-[120] flex items-end justify-center bg-black/65 backdrop-blur-xs"
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="modal-enter max-h-[82svh] w-full space-y-2 overflow-y-auto rounded-t-[32px] border-t border-white/12 bg-[#0e141e]/98 p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-xs text-zinc-100 shadow-[0_-18px_60px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+                      >
+                        {optionsBody}
+                      </div>
+                    </div>,
+                    document.body,
+                  )
+                }
+
+                return (
+                  <>
+                    <div
+                      onClick={() => setShowMoreOptions(false)}
+                      className="fixed inset-0 z-40"
+                    />
+                    <div className="modal-enter absolute right-0 bottom-12 z-50 max-h-[70vh] w-76 space-y-1.5 overflow-y-auto rounded-3xl border border-white/12 bg-[#0e141e]/96 p-2.5 text-xs shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+                      {optionsBody}
+                    </div>
+                  </>
+                )
+              })()}
           </div>
         </div>
 

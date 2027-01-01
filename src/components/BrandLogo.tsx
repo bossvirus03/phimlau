@@ -58,7 +58,7 @@ export function BrandLogo({ compact = false }: BrandLogoProps) {
       {!compact && (
         <span className="flex items-baseline">
           <span className="text-[19px] font-black tracking-tight text-white">
-            omni<span className="text-emerald-gradient">movive</span>
+            omni<span className="text-emerald-gradient">movie</span>
           </span>
         </span>
       )}

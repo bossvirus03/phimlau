@@ -1,6 +1,6 @@
 {
-  "name": "Omni Movive — Xem Phim Trực Tuyến Tối Giản",
-  "short_name": "Omni Movive",
+  "name": "Omni Movie — Xem Phim Trực Tuyến Tối Giản",
+  "short_name": "Omni Movie",
   "description": "Web xem phim trực tuyến tối giản, tự động dò tìm 8 nguồn phim tốc độ cao, phát mượt không giật lag.",
   "start_url": "/",
   "display": "standalone",

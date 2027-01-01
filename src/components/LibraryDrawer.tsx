@@ -45,7 +45,7 @@ export function LibraryDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="modal-enter flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-emerald-400/20 bg-[#10141c]/95 pb-[env(safe-area-inset-bottom)] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(16,185,129,0.1)] backdrop-blur-2xl sm:rounded-3xl"
+        className="modal-enter flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[32px] border border-white/12 bg-[#0e131c]/95 pb-[env(safe-area-inset-bottom)] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:rounded-[32px]"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20 sm:hidden" />
         {/* Header */}

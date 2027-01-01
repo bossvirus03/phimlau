@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export interface SubtitleCue {
   start: number
@@ -191,6 +191,10 @@ interface BilingualOverlayProps {
   isFullscreen?: boolean
 }
 
+function clampNum(min: number, val: number, max: number): number {
+  return Math.min(max, Math.max(min, val))
+}
+
 export function BilingualVideoOverlay({
   mode,
   currentTime,
@@ -201,6 +205,35 @@ export function BilingualVideoOverlay({
   loading = false,
   isFullscreen = false,
 }: BilingualOverlayProps) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
+
+  useEffect(() => {
+    if (mode === 'off') return
+    const el = stageRef.current
+    if (!el) return
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect()
+      setStageSize((prev) =>
+        Math.abs(prev.w - rect.width) > 1 || Math.abs(prev.h - rect.height) > 1
+          ? { w: rect.width, h: rect.height }
+          : prev,
+      )
+    }
+
+    updateSize()
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateSize)
+      ro.observe(el)
+      return () => ro.disconnect()
+    }
+
+    window.addEventListener('resize', updateSize)
+    return () => window.removeEventListener('resize', updateSize)
+  }, [mode, isFullscreen])
+
   if (mode === 'off') return null
   const t = currentTime + offsetSec
   const activeVi = findActiveCueObj(viCues, t)
@@ -212,57 +245,116 @@ export function BilingualVideoOverlay({
       ? (findActiveCueObj(enCues, t + styleConfig.enOffsetSec)?.text ?? null)
       : null
 
-  if (!viText && !enText) {
-    if (loading) {
-      return (
-        <div
-          style={{ bottom: `${styleConfig.bottomPct}%` }}
-          className="pointer-events-none absolute inset-x-4 z-20 flex justify-center"
-        >
-          <span className="rounded-lg bg-black/70 px-3 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-xs">
-            Đang tải phụ đề song ngữ Việt + Anh...
-          </span>
-        </div>
-      )
+  const w = stageSize.w
+  const h = stageSize.h
+  const hasMeasured = w > 0 && h > 0
+  const isCompactMobile = hasMeasured ? w < 640 && !isFullscreen : false
+  const isMobileFullscreen = hasMeasured ? isFullscreen && Math.min(w, h) < 520 : false
+
+  // Smart auto-shrink when a subtitle block is unusually long on mobile screens
+  const maxLineLen = Math.max(viText?.length ?? 0, enText?.length ?? 0)
+  const totalLines =
+    (viText ? viText.split('\n').length : 0) + (enText ? enText.split('\n').length : 0)
+  const mobileLengthFactor =
+    (isCompactMobile || isMobileFullscreen) && (maxLineLen > 52 || totalLines >= 3)
+      ? maxLineLen > 80 || totalLines >= 4
+        ? 0.84
+        : 0.91
+      : 1
+
+  let viFontSize: string
+  let enFontSize: string
+
+  if (hasMeasured) {
+    let viBase: number
+    let enBase: number
+
+    if (isCompactMobile) {
+      // Mobile portrait inline (e.g. 360-430px wide, ~200-240px tall)
+      viBase = clampNum(10.5, Math.min(w * 0.031, h * 0.056), 13.5)
+      enBase = clampNum(9.2, Math.min(w * 0.025, h * 0.046), 11.5)
+    } else if (isMobileFullscreen) {
+      // Mobile landscape or fullscreen (e.g. 844x390)
+      viBase = clampNum(13, h * 0.043, 19)
+      enBase = clampNum(11, h * 0.035, 15.5)
+    } else if (isFullscreen) {
+      // Tablet / Desktop fullscreen
+      viBase = clampNum(17, h * 0.031, 28)
+      enBase = clampNum(14, h * 0.025, 22)
+    } else {
+      // Tablet / Desktop inline
+      viBase = clampNum(13.5, h * 0.034, 19)
+      enBase = clampNum(11.5, h * 0.027, 15.5)
     }
-    return null
+
+    const viCap = isCompactMobile ? 17.5 : isMobileFullscreen ? 24 : 42
+    const enCap = isCompactMobile ? 14.5 : isMobileFullscreen ? 20 : 34
+
+    const finalVi = clampNum(9.5, viBase * styleConfig.scale * mobileLengthFactor, viCap)
+    const finalEn = clampNum(8.5, enBase * styleConfig.scale * mobileLengthFactor, enCap)
+
+    viFontSize = `${finalVi.toFixed(2)}px`
+    enFontSize = `${finalEn.toFixed(2)}px`
+  } else {
+    viFontSize = isFullscreen
+      ? `calc(clamp(14px, 2.8vw, 26px) * ${styleConfig.scale})`
+      : `calc(clamp(11px, 3vw, 17px) * ${styleConfig.scale})`
+    enFontSize = isFullscreen
+      ? `calc(clamp(11.5px, 2.2vw, 21px) * ${styleConfig.scale})`
+      : `calc(clamp(9.5px, 2.5vw, 14px) * ${styleConfig.scale})`
   }
 
-  const baseViPx = isFullscreen ? 26 : 17
-  const baseEnPx = isFullscreen ? 21 : 14
-  const viFontSize = `${Math.round(baseViPx * styleConfig.scale)}px`
-  const enFontSize = `${Math.round(baseEnPx * styleConfig.scale)}px`
-
   return (
-    <div
-      style={{
-        bottom: `${styleConfig.bottomPct}%`,
-      }}
-      className="pointer-events-none absolute inset-x-2 z-20 flex flex-col items-center text-center sm:inset-x-4"
-    >
-      <div
-        style={{
-          backgroundColor: `rgba(0, 0, 0, ${styleConfig.bgOpacity})`,
-        }}
-        className="flex w-fit max-w-[96%] flex-col items-center gap-1 rounded-xl px-4 py-2 sm:max-w-[92%] sm:px-6 sm:py-2.5"
-      >
-        {viText && (
-          <p
-            style={{ color: styleConfig.viColor, fontSize: viFontSize }}
-            className="whitespace-pre-line font-extrabold leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
+    <div ref={stageRef} className="pointer-events-none absolute inset-0 z-20">
+      {!viText && !enText ? (
+        loading ? (
+          <div
+            style={{ bottom: `${styleConfig.bottomPct}%` }}
+            className="absolute inset-x-3 flex justify-center sm:inset-x-4"
           >
-            {viText}
-          </p>
-        )}
-        {enText && (
-          <p
-            style={{ color: styleConfig.enColor, fontSize: enFontSize }}
-            className="whitespace-pre-line font-bold leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
+            <span className="rounded-full bg-black/70 px-3 py-1 text-[10px] font-semibold text-emerald-300 backdrop-blur-xs sm:text-[11px]">
+              Đang tải phụ đề song ngữ Việt + Anh...
+            </span>
+          </div>
+        ) : null
+      ) : (
+        <div
+          style={{
+            bottom: `${styleConfig.bottomPct}%`,
+          }}
+          className={`absolute flex flex-col items-center text-center ${
+            isCompactMobile ? 'inset-x-1.5' : 'inset-x-3 sm:inset-x-4'
+          }`}
+        >
+          <div
+            style={{
+              backgroundColor: `rgba(0, 0, 0, ${styleConfig.bgOpacity})`,
+            }}
+            className={`flex w-fit flex-col items-center ${
+              isCompactMobile
+                ? 'max-w-[96%] gap-0.5 rounded-xl px-2.5 py-1'
+                : 'max-w-[92%] gap-1 rounded-2xl px-4 py-1.5 sm:px-5 sm:py-2'
+            }`}
           >
-            {enText}
-          </p>
-        )}
-      </div>
+            {viText && (
+              <p
+                style={{ color: styleConfig.viColor, fontSize: viFontSize }}
+                className="whitespace-pre-line font-extrabold leading-[1.28] drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
+              >
+                {viText}
+              </p>
+            )}
+            {enText && (
+              <p
+                style={{ color: styleConfig.enColor, fontSize: enFontSize }}
+                className="whitespace-pre-line font-bold leading-[1.28] drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]"
+              >
+                {enText}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

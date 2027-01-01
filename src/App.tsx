@@ -571,32 +571,68 @@ export default function App() {
         />
       </div>
 
-      {/* Minimal Airy Top Utility Bar (stable geometry — zero square-border flash on scroll) */}
-      <header className="fixed inset-x-0 top-0 z-40 sm:px-6 sm:pt-3">
-        <div
-          className={`mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 border-b px-4 transition-[background-color,border-color,box-shadow] duration-300 sm:h-15 sm:rounded-2xl sm:border sm:px-6 ${
-            scrolled || watchRoute || !showHero
-              ? 'border-emerald-400/15 bg-[#090d13]/92 shadow-[0_12px_36px_rgba(0,0,0,0.68)] backdrop-blur-md'
-              : 'border-transparent bg-transparent shadow-none'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setSearchInput('')
-              setDebouncedQuery('')
-              setSearchMode('title')
-              setSelectedGenre('')
-              setCategory('moi-cap-nhat')
-              setPage(1)
-              goHome()
-            }}
-            aria-label="Omni Movive Trang chủ"
-            className="shrink-0 focus:outline-none"
-          >
-            <BrandLogo />
-          </button>
+      {/* CLEAN FULL-WIDTH CINEMA TOP NAVBAR (Transparent over Hero → Frosted Obsidian on Scroll) */}
+      <header
+        className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
+          scrolled || watchRoute || !showHero
+            ? 'border-b border-white/[0.08] bg-[#070a10]/88 shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl'
+            : 'border-b border-transparent bg-gradient-to-b from-[#070a10]/85 via-[#070a10]/35 to-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-17 sm:px-8">
+          <div className="flex items-center gap-8">
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('')
+                setDebouncedQuery('')
+                setSearchMode('title')
+                setSelectedGenre('')
+                setCategory('moi-cap-nhat')
+                setPage(1)
+                goHome()
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              aria-label="Omni Movie Trang chủ"
+              className="shrink-0 focus:outline-none"
+            >
+              <BrandLogo />
+            </button>
 
+            {/* Clean Editorial Horizontal Nav Links (Desktop) */}
+            <nav aria-label="Danh mục phim" className="hidden items-center gap-1 lg:flex">
+              {CATEGORIES.map((cat) => {
+                const active =
+                  !watchRoute && !debouncedQuery && !selectedGenre && category === cat.key
+                return (
+                  <button
+                    key={`nav-${cat.key}`}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat.key)
+                      setSelectedGenre('')
+                      setSearchInput('')
+                      setDebouncedQuery('')
+                      setSearchMode('title')
+                      setPage(1)
+                      if (watchRoute) goHome()
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className={`relative px-3.5 py-2 text-[13.5px] font-bold transition-colors duration-200 ${
+                      active ? 'text-white' : 'text-zinc-400 hover:text-zinc-100'
+                    }`}
+                  >
+                    {cat.label}
+                    {active && (
+                      <span className="absolute inset-x-3.5 -bottom-0.5 h-[2.5px] rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.95)]" />
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
+
+          {/* Right Minimal Action Cluster */}
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -604,26 +640,47 @@ export default function App() {
                 setSearchOpen(true)
                 window.setTimeout(() => searchInputRef.current?.focus(), 30)
               }}
-              className="group inline-flex h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 text-xs font-semibold text-zinc-200 backdrop-blur-xl transition-all duration-300 hover:border-emerald-400/45 hover:bg-white/12 hover:text-white active:scale-95"
+              className="group inline-flex h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-xs font-semibold text-zinc-200 backdrop-blur-md transition hover:border-emerald-400/50 hover:bg-white/12 hover:text-white active:scale-95"
             >
-              <Search className="h-3.5 w-3.5 text-emerald-400 transition-transform duration-300 group-hover:scale-110" />
-              <span className="max-w-[140px] truncate sm:max-w-[200px]">
+              <Search className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="max-w-[125px] truncate sm:max-w-[180px]">
                 {debouncedQuery || 'Tìm phim, diễn viên...'}
               </span>
-              <kbd className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-zinc-400 sm:inline">
+              <kbd className="hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-zinc-400 sm:inline">
                 /
               </kbd>
             </button>
 
             <button
               type="button"
+              onClick={() => {
+                refreshLibrary()
+                setLibraryOpen(true)
+              }}
+              title="Tủ phim"
+              className={`relative hidden h-9 w-9 items-center justify-center rounded-full border transition active:scale-95 sm:inline-flex ${
+                libraryOpen
+                  ? 'border-emerald-400/60 bg-emerald-400/20 text-emerald-300'
+                  : 'border-white/12 bg-white/[0.06] text-zinc-200 hover:border-emerald-400/45 hover:text-emerald-300'
+              }`}
+            >
+              <Bookmark className="h-4 w-4" />
+              {libraryCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-400 px-1 text-[9px] font-black text-[#05140e]">
+                  {libraryCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSourceDrawerOpen(true)}
-              className="hidden h-9 items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/[0.08] px-3.5 text-xs font-extrabold text-emerald-200 backdrop-blur-xl transition-all duration-300 hover:border-emerald-400/50 hover:bg-emerald-400/16 active:scale-95 sm:inline-flex"
+              className="hidden h-9 items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-xs font-bold text-zinc-200 backdrop-blur-md transition hover:border-emerald-400/50 hover:text-emerald-300 active:scale-95 sm:inline-flex"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
                   activeHealth?.status === 'online'
-                    ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)]'
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]'
                     : activeHealth?.status === 'offline'
                       ? 'bg-rose-500'
                       : 'bg-emerald-300 animate-pulse'
@@ -634,86 +691,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      {/* DESKTOP FLOATING LEFT VERTICAL GLASS NAVIGATION RAIL */}
-      <aside
-        aria-label="Điều hướng chính"
-        className="fixed top-1/2 left-4 z-40 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-3xl border border-emerald-400/18 bg-[#090d13]/92 p-2 shadow-[0_18px_48px_rgba(0,0,0,0.78)] backdrop-blur-md lg:flex"
-      >
-        {CATEGORIES.map((cat) => {
-          const Icon = cat.icon
-          const active = !watchRoute && !debouncedQuery && !selectedGenre && category === cat.key
-          return (
-            <button
-              key={`rail-${cat.key}`}
-              type="button"
-              onClick={() => {
-                setCategory(cat.key)
-                setSelectedGenre('')
-                setSearchInput('')
-                setDebouncedQuery('')
-                setSearchMode('title')
-                setPage(1)
-                if (watchRoute) goHome()
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-              }}
-              className={`group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-all duration-300 active:scale-90 ${
-                active
-                  ? 'bg-gradient-to-br from-emerald-400 to-teal-300 text-[#06140f] shadow-[0_8px_24px_rgba(52,211,153,0.45)]'
-                  : 'text-zinc-400 hover:bg-white/[0.08] hover:text-emerald-300'
-              }`}
-              title={cat.label}
-            >
-              <Icon className="h-[18px] w-[18px] transition-transform duration-300 group-hover:scale-110" />
-              <span className="pointer-events-none absolute left-14 origin-left scale-90 whitespace-nowrap rounded-xl border border-emerald-400/20 bg-[#0c1118]/95 px-3 py-1.5 text-xs font-extrabold text-white opacity-0 shadow-xl backdrop-blur-xl transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
-                {cat.label}
-              </span>
-            </button>
-          )
-        })}
-
-        <div className="my-1 h-px w-6 bg-white/10" />
-
-        <button
-          type="button"
-          onClick={() => {
-            refreshLibrary()
-            setLibraryOpen(true)
-          }}
-          className={`group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-all duration-300 active:scale-90 ${
-            libraryOpen
-              ? 'bg-emerald-400/20 text-emerald-300 ring-1 ring-emerald-400/40'
-              : 'text-zinc-400 hover:bg-white/[0.08] hover:text-emerald-300'
-          }`}
-          title="Tủ phim"
-        >
-          <Bookmark className="h-[18px] w-[18px] transition-transform duration-300 group-hover:scale-110" />
-          {libraryCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-400 px-1 text-[9px] font-black text-[#06140f]">
-              {libraryCount}
-            </span>
-          )}
-          <span className="pointer-events-none absolute left-14 origin-left scale-90 whitespace-nowrap rounded-xl border border-emerald-400/20 bg-[#0c1118]/95 px-3 py-1.5 text-xs font-extrabold text-white opacity-0 shadow-xl backdrop-blur-xl transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
-            Tủ phim ({libraryCount})
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSourceDrawerOpen(true)}
-          className={`group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-all duration-300 active:scale-90 ${
-            sourceDrawerOpen
-              ? 'bg-emerald-400/20 text-emerald-300 ring-1 ring-emerald-400/40'
-              : 'text-zinc-400 hover:bg-white/[0.08] hover:text-emerald-300'
-          }`}
-          title="Nguồn phát"
-        >
-          <Radio className="h-[18px] w-[18px] transition-transform duration-300 group-hover:scale-110" />
-          <span className="pointer-events-none absolute left-14 origin-left scale-90 whitespace-nowrap rounded-xl border border-emerald-400/20 bg-[#0c1118]/95 px-3 py-1.5 text-xs font-extrabold text-white opacity-0 shadow-xl backdrop-blur-xl transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
-            {totalActiveSources} nguồn phát
-          </span>
-        </button>
-      </aside>
 
       {/* Main Router */}
       {watchRoute ? (
@@ -749,82 +726,71 @@ export default function App() {
           {/* HERO BANNER: Crisp 16:9 zero-zoom banner on mobile · Full-screen 100vh parallax hero on desktop */}
           {showHero && (
             <>
-              {/* Mobile Hero (< 640px): Editorial Split-Poster Cinema Stage (Zero-Zoom 16:9!) */}
-              <section className="relative w-full overflow-hidden px-3 pt-16 sm:hidden">
+              {/* Mobile Hero (< 640px): Seamless Full-Bleed 16:9 Cinema Header (Zero-Zoom, Zero Box Clutter!) */}
+              <section className="relative w-full overflow-hidden pt-15 sm:hidden">
                 {featuredMovie ? (
-                  <div className="relative overflow-hidden rounded-[28px] border border-emerald-400/20 bg-[#0b0f16]/95 shadow-[0_26px_64px_rgba(0,0,0,0.88)]">
-                    {/* Crisp 16:9 landscape banner — 0% zoom distortion */}
-                    <div className="relative aspect-video w-full overflow-hidden bg-[#0e1116]">
+                  <div className="relative">
+                    {/* Edge-to-edge 16:9 cinema still melting cleanly into obsidian */}
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#0c1018]">
                       <img
                         key={`${featuredMovie.slug}-mobile`}
                         src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
                         alt={featuredMovie.name}
                         referrerPolicy="no-referrer"
-                        className="hero-fade h-full w-full object-cover object-center"
+                        className="hero-fade h-full w-full object-cover object-center saturate-[1.1]"
                       />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0b0f16] via-[#0b0f16]/60 to-transparent" />
-                      <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-emerald-300 uppercase ring-1 ring-emerald-400/35 backdrop-blur-md">
-                        #0{heroIndex + 1} Nổi bật
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070a10] via-[#070a10]/65 to-transparent" />
+                      <span className="absolute top-3 left-3.5 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-emerald-300 uppercase backdrop-blur-md">
+                        Top #{heroIndex + 1}
                       </span>
                       {featuredMovie.quality && (
-                        <span className="absolute top-3 right-3 rounded-full bg-black/65 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white ring-1 ring-white/15 backdrop-blur-md">
+                        <span className="absolute top-3 right-3.5 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-md">
                           {featuredMovie.quality}
                         </span>
                       )}
                     </div>
 
-                    {/* Editorial Overlapping Poster + Info */}
-                    <div key={featuredMovie.slug} className="relative z-10 -mt-10 space-y-3.5 px-4 pb-4">
-                      <div className="flex items-end gap-3.5">
-                        <div className="hero-card-float h-24 w-17 shrink-0 overflow-hidden rounded-2xl bg-[#131922] ring-2 ring-emerald-400/50 shadow-[0_12px_28px_rgba(0,0,0,0.8)]">
-                          <img
-                            src={featuredMovie.posterUrl}
-                            alt={featuredMovie.name}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 pb-0.5">
-                          <div className="hero-stagger-1 mb-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                            {featuredMovie.tmdbScore && (
-                              <span className="inline-flex items-center gap-0.5 rounded-lg bg-gradient-to-r from-emerald-400 to-teal-300 px-1.5 py-0.5 font-extrabold text-[#06140f]">
-                                <Star className="h-2.5 w-2.5 fill-[#06140f]" />
-                                {featuredMovie.tmdbScore.toFixed(1)}
-                              </span>
-                            )}
-                            {featuredMovie.year && <span className="text-zinc-300">{featuredMovie.year}</span>}
-                            {featuredMovie.episodeCurrent && (
-                              <span className="text-emerald-300">· {featuredMovie.episodeCurrent}</span>
-                            )}
-                          </div>
-                          <h1 className="hero-stagger-2 line-clamp-2 text-xl font-black leading-tight tracking-tight text-white">
-                            {featuredMovie.name}
-                          </h1>
-                          {featuredMovie.originName && (
-                            <p className="truncate text-[11.5px] font-semibold text-zinc-400">
-                              {featuredMovie.originName}
-                            </p>
-                          )}
-                        </div>
+                    <div key={featuredMovie.slug} className="relative z-10 -mt-5 space-y-3 px-4">
+                      <div className="hero-stagger-1 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        {featuredMovie.tmdbScore && (
+                          <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-300">
+                            <Star className="h-2.5 w-2.5 fill-amber-300" />
+                            {featuredMovie.tmdbScore.toFixed(1)}
+                          </span>
+                        )}
+                        {featuredMovie.year && <span className="text-zinc-300">{featuredMovie.year}</span>}
+                        {featuredMovie.episodeCurrent && (
+                          <span className="text-emerald-300">· {featuredMovie.episodeCurrent}</span>
+                        )}
                       </div>
 
-                      <div className="hero-stagger-3 flex items-center gap-2.5">
+                      <div className="hero-stagger-2 space-y-0.5">
+                        <h1 className="line-clamp-2 text-2xl font-black leading-tight tracking-tight text-white">
+                          {featuredMovie.name}
+                        </h1>
+                        {featuredMovie.originName && (
+                          <p className="truncate text-xs font-semibold text-zinc-400">
+                            {featuredMovie.originName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="hero-stagger-3 flex items-center gap-2.5 pt-0.5">
                         <button
                           type="button"
                           onClick={() => openMovie(featuredMovie)}
-                          className="btn-kinetic inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-300 px-5 text-sm font-black text-[#06140f] shadow-[0_10px_28px_rgba(52,211,153,0.4)] transition-transform active:scale-[0.96]"
+                          className="btn-kinetic inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-400 px-5 text-sm font-black text-[#04140e] shadow-[0_10px_28px_rgba(52,211,153,0.35)] transition active:scale-[0.97]"
                         >
-                          <Play className="h-4 w-4 fill-[#06140f]" />
+                          <Play className="h-4 w-4 fill-[#04140e]" />
                           Xem Ngay
                         </button>
-
                         <button
                           type="button"
                           onClick={() => {
                             const { favorites: next } = toggleFavoriteMovie(featuredMovie)
                             setFavorites(next)
                           }}
-                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.07] px-4 text-xs font-bold text-white transition active:scale-[0.96]"
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/[0.07] px-5 text-xs font-bold text-white transition active:scale-[0.97]"
                         >
                           {isFavoriteMovie(featuredMovie.slug, featuredMovie.providerId) ? (
                             <>
@@ -841,19 +807,19 @@ export default function App() {
                       </div>
 
                       {heroMovies.length > 1 && (
-                        <div className="grid grid-cols-5 gap-1.5 pt-0.5">
+                        <div className="grid grid-cols-5 gap-1.5 pt-1">
                           {heroMovies.map((hm, idx) => (
                             <button
                               key={hm.slug}
                               type="button"
                               onClick={() => setHeroIndex(idx)}
                               aria-label={hm.name}
-                              className="group relative h-1.5 overflow-hidden rounded-full bg-white/15"
+                              className="group relative h-1 overflow-hidden rounded-full bg-white/15"
                             >
                               {idx === heroIndex && (
                                 <span
                                   key={`mbar-${heroIndex}`}
-                                  className="hero-progress-bar absolute inset-0 rounded-full bg-gradient-to-r from-emerald-400 to-teal-300"
+                                  className="hero-progress-bar absolute inset-0 rounded-full bg-emerald-400"
                                 />
                               )}
                               {idx < heroIndex && (
@@ -866,12 +832,12 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className="skeleton-shimmer aspect-video w-full rounded-[28px]" />
+                  <div className="skeleton-shimmer aspect-video w-full" />
                 )}
               </section>
 
-              {/* Desktop / Tablet Full-Screen 100vh Asymmetric Editorial Stage (>= 640px) */}
-              <section className="relative hidden h-screen min-h-[650px] w-full overflow-hidden sm:block">
+              {/* Desktop / Tablet Full-Bleed Art-First Cinema Hero (Apple TV+ / RoPhim Style) */}
+              <section className="relative hidden h-[86vh] min-h-[600px] max-h-[840px] w-full overflow-hidden sm:block">
                 {featuredMovie ? (
                   <>
                     <img
@@ -879,37 +845,34 @@ export default function App() {
                       src={featuredMovie.thumbUrl || featuredMovie.posterUrl}
                       alt={featuredMovie.name}
                       referrerPolicy="no-referrer"
-                      className="hero-fade h-full w-full object-cover object-center saturate-[1.18] contrast-[1.06]"
+                      className="hero-fade h-full w-full object-cover object-center saturate-[1.12] contrast-[1.04]"
                     />
 
-                    {/* Vivid Cinema Vignette — lets artwork shine brightly while keeping text razor-sharp */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#06090f] via-[#06090f]/35 to-[#06090f]/15" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#06090f]/92 via-[#06090f]/42 to-transparent" />
-                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_78%_48%,rgba(16,185,129,0.22),transparent_68%)]" />
+                    {/* Ultra-Smooth Cinema Vignettes — Artwork breathes cleanly in full glory */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#070a10] via-[#070a10]/38 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#070a10]/92 via-[#070a10]/45 to-transparent" />
 
-                    <div className="absolute inset-0 mx-auto flex max-w-[1440px] flex-col justify-between px-8 pt-20 pb-8 lg:pr-12 lg:pl-24">
-                      <div className="my-auto flex items-center justify-between gap-10">
-                      {/* Left Editorial Showcase */}
-                      <div key={featuredMovie.slug} className="max-w-2xl space-y-5">
+                    {/* Bottom-Anchored Split Content: Editorial Left + Widescreen Mini-Thumb Strip Right */}
+                    <div className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1440px] flex-col justify-end gap-8 px-8 pb-12 lg:flex-row lg:items-end lg:justify-between">
+                      {/* Left Editorial Block */}
+                      <div key={featuredMovie.slug} className="max-w-2xl space-y-4">
                         <div className="hero-stagger-1 flex flex-wrap items-center gap-2.5 text-xs font-extrabold">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-400/15 px-3.5 py-1 text-[11px] tracking-wider text-emerald-300 uppercase backdrop-blur-md">
-                            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,1)]" />
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/18 px-3 py-1 text-[11px] tracking-wider text-emerald-300 uppercase ring-1 ring-emerald-400/35 backdrop-blur-md">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
                             Top #{heroIndex + 1} Thịnh hành
                           </span>
                           {featuredMovie.tmdbScore && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-1 font-black text-[#181104] shadow-[0_6px_22px_rgba(251,191,36,0.45)]">
-                              <Star className="h-3.5 w-3.5 fill-[#181104]" />
-                              {featuredMovie.tmdbScore.toFixed(1)} TMDB
-                            </span>
-                          )}
-                          {featuredMovie.quality && (
-                            <span className="rounded-full border border-white/20 bg-black/45 px-3 py-1 text-white backdrop-blur-md">
-                              {featuredMovie.quality}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 font-black text-amber-300 ring-1 ring-amber-300/30 backdrop-blur-md">
+                              <Star className="h-3 w-3 fill-amber-300" />
+                              {featuredMovie.tmdbScore.toFixed(1)}
                             </span>
                           )}
                           {featuredMovie.year && (
-                            <span className="rounded-full bg-white/10 px-2.5 py-1 text-zinc-100 backdrop-blur-md">
-                              {featuredMovie.year}
+                            <span className="text-zinc-200">{featuredMovie.year}</span>
+                          )}
+                          {featuredMovie.quality && (
+                            <span className="rounded-md border border-white/20 bg-black/40 px-2 py-0.5 text-[11px] text-white backdrop-blur-md">
+                              {featuredMovie.quality}
                             </span>
                           )}
                           {featuredMovie.episodeCurrent && (
@@ -917,12 +880,12 @@ export default function App() {
                           )}
                         </div>
 
-                        <div className="hero-stagger-2 space-y-2">
-                          <h1 className="text-5xl font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_10px_36px_rgba(0,0,0,0.88)] lg:text-6xl xl:text-[68px]">
+                        <div className="hero-stagger-2 space-y-1.5">
+                          <h1 className="line-clamp-2 text-4xl font-black leading-[1.05] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.85)] lg:text-5xl xl:text-[62px]">
                             {featuredMovie.name}
                           </h1>
                           {featuredMovie.originName && (
-                            <p className="text-lg font-extrabold text-emerald-gradient">
+                            <p className="text-base font-bold text-zinc-300/85 xl:text-lg">
                               {featuredMovie.originName}
                             </p>
                           )}
@@ -938,7 +901,7 @@ export default function App() {
                                   setSelectedGenre(c.slug)
                                   setPage(1)
                                 }}
-                                className="rounded-full border border-white/15 bg-black/35 px-4 py-1.5 text-xs font-bold text-zinc-100 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-400 hover:text-[#06140f]"
+                                className="rounded-full border border-white/14 bg-white/[0.06] px-3.5 py-1 text-xs font-semibold text-zinc-200 backdrop-blur-md transition hover:border-emerald-400 hover:bg-emerald-400 hover:text-[#05140e]"
                               >
                                 {c.name}
                               </button>
@@ -946,14 +909,14 @@ export default function App() {
                           </div>
                         )}
 
-                        <div className="hero-stagger-4 flex flex-wrap items-center gap-3.5 pt-2">
+                        <div className="hero-stagger-4 flex flex-wrap items-center gap-3 pt-2">
                           <button
                             type="button"
                             onClick={() => openMovie(featuredMovie)}
                             onMouseEnter={() =>
                               prefetchMovieDetail(activeProvider, featuredMovie.slug)
                             }
-                            className="btn-kinetic inline-flex h-13 items-center gap-2.5 rounded-full bg-gradient-to-r from-lime-300 via-emerald-400 to-cyan-300 px-9 text-[15px] font-black text-[#04140e] shadow-[0_16px_46px_rgba(52,211,153,0.55)] transition-all duration-300 hover:scale-[1.04] hover:shadow-[0_20px_56px_rgba(52,211,153,0.75)] active:scale-95"
+                            className="btn-kinetic inline-flex h-12 items-center gap-2.5 rounded-full bg-emerald-400 px-8 text-[15px] font-black text-[#04140e] shadow-[0_14px_38px_rgba(52,211,153,0.45)] transition-all duration-250 hover:scale-[1.03] hover:bg-emerald-300 active:scale-95"
                           >
                             <Play className="h-4 w-4 fill-[#04140e]" />
                             Xem Ngay
@@ -965,7 +928,7 @@ export default function App() {
                               const { favorites: next } = toggleFavoriteMovie(featuredMovie)
                               setFavorites(next)
                             }}
-                            className="inline-flex h-13 items-center gap-2 rounded-full border border-white/20 bg-black/45 px-6 text-sm font-extrabold text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-white/15 active:scale-95"
+                            className="inline-flex h-12 items-center gap-2 rounded-full border border-white/18 bg-white/[0.08] px-6 text-sm font-bold text-white backdrop-blur-xl transition-all duration-250 hover:border-white/35 hover:bg-white/15 active:scale-95"
                           >
                             {isFavoriteMovie(featuredMovie.slug, featuredMovie.providerId) ? (
                               <>
@@ -982,45 +945,9 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Right Sculptural Double-Layered Floating Poster Showcase */}
-                      <div className="relative hidden shrink-0 lg:block">
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -inset-3 rotate-4 rounded-[34px] border border-emerald-400/25 bg-gradient-to-br from-emerald-400/20 via-cyan-400/10 to-transparent"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => openMovie(featuredMovie)}
-                          className="hero-card-float card-sheen group relative h-[360px] w-[244px] overflow-hidden rounded-[28px] border-2 border-emerald-300/45 bg-[#0e141c] shadow-[0_30px_80px_rgba(0,0,0,0.9),0_0_50px_rgba(16,185,129,0.28)] focus:outline-none xl:h-[400px] xl:w-[270px]"
-                        >
-                          <img
-                            key={`stage-poster-${featuredMovie.slug}`}
-                            src={featuredMovie.posterUrl}
-                            alt={featuredMovie.name}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover saturate-[1.1] transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-250 group-hover:opacity-100">
-                            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-lime-300 to-emerald-400 text-[#04140e] shadow-[0_0_32px_rgba(52,211,153,0.85)]">
-                              <Play className="h-6 w-6 translate-x-0.5 fill-[#04140e]" />
-                            </span>
-                          </div>
-                          <div className="absolute right-3.5 bottom-3.5 left-3.5 flex items-center justify-between text-xs font-extrabold text-white">
-                            <span className="rounded-full bg-black/70 px-2.5 py-1 backdrop-blur-md">
-                              {featuredMovie.lang || 'Vietsub'}
-                            </span>
-                            <span className="rounded-full bg-gradient-to-r from-lime-300 to-emerald-400 px-2.5 py-1 text-[#04140e]">
-                              HD/4K
-                            </span>
-                          </div>
-                        </button>
-                      </div>
-                      </div>
-
-                      {/* Bottom Wide Interactive Hero Film-Strip Switcher */}
+                      {/* Right Bottom Minimalist 16:9 Widescreen Thumbnail Switcher */}
                       {heroMovies.length > 1 && (
-                        <div className="grid grid-cols-5 gap-3 pt-4">
+                        <div className="flex shrink-0 items-center gap-2.5">
                           {heroMovies.map((hm, idx) => {
                             const active = idx === heroIndex
                             return (
@@ -1028,30 +955,24 @@ export default function App() {
                                 key={hm.slug}
                                 type="button"
                                 onClick={() => setHeroIndex(idx)}
-                                className={`group relative flex items-center gap-3 overflow-hidden rounded-2xl border p-2 text-left transition-all duration-300 ${
+                                title={hm.name}
+                                className={`group relative aspect-video w-22 overflow-hidden rounded-xl transition-all duration-300 xl:w-28 ${
                                   active
-                                    ? 'border-emerald-400/70 bg-[#0f1722]/92 shadow-[0_12px_32px_rgba(16,185,129,0.28)]'
-                                    : 'border-white/10 bg-black/45 opacity-70 backdrop-blur-md hover:border-white/25 hover:opacity-100'
+                                    ? 'scale-106 opacity-100 ring-2 ring-emerald-400 shadow-[0_10px_28px_rgba(0,0,0,0.85)]'
+                                    : 'opacity-55 ring-1 ring-white/15 hover:opacity-95'
                                 }`}
                               >
                                 <img
-                                  src={hm.posterUrl}
+                                  src={hm.thumbUrl || hm.posterUrl}
                                   alt={hm.name}
                                   referrerPolicy="no-referrer"
-                                  className="h-12 w-9 shrink-0 rounded-lg object-cover"
+                                  className="h-full w-full object-cover"
                                 />
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-[10px] font-black text-emerald-400">
-                                    #0{idx + 1}
-                                  </p>
-                                  <p className="line-clamp-1 text-xs font-extrabold text-white">
-                                    {hm.name}
-                                  </p>
-                                </div>
+                                <div className="absolute inset-0 bg-black/20 transition group-hover:bg-transparent" />
                                 {active && (
                                   <span
-                                    key={`hstrip-${heroIndex}`}
-                                    className="hero-progress-bar absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-lime-300 via-emerald-400 to-cyan-300"
+                                    key={`htmb-${heroIndex}`}
+                                    className="hero-progress-bar absolute inset-x-0 bottom-0 h-[3px] bg-emerald-400"
                                   />
                                 )}
                               </button>
@@ -1068,10 +989,10 @@ export default function App() {
             </>
           )}
 
-          {/* Main Content below full-screen Hero (with desktop left-rail clearance) */}
+          {/* Main Content below Hero (Full Symmetrical Width) */}
           <main
-            className={`relative z-10 mx-auto max-w-[1440px] space-y-14 px-4 pb-24 sm:px-8 lg:pr-10 lg:pl-24 ${
-              showHero ? 'pt-10' : 'pt-24'
+            className={`relative z-10 mx-auto max-w-[1440px] space-y-12 px-4 pb-24 sm:px-8 ${
+              showHero ? 'pt-6 sm:pt-8' : 'pt-24'
             }`}
           >
             {/* Mobile Categories */}
@@ -1102,83 +1023,79 @@ export default function App() {
               })}
             </div>
 
-            {/* TOP 10 THỊNH HÀNH — Real 2025-2026 Popular Releases with Clean Unclipped #1–#10 Ranks */}
+            {/* TOP 10 THỊNH HÀNH — Signature Streaming Giant Outlined Rank Numbers (100% Unclipped!) */}
             {showHero && trendingMovies.length > 0 && (
               <section className="space-y-4">
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <h2 className="inline-flex items-center gap-2.5 text-lg font-black tracking-tight text-white sm:text-xl">
-                      <span className="h-5 w-1 rounded-full bg-gradient-to-b from-emerald-300 to-teal-500 shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
-                      <Flame className="h-4 w-4 text-emerald-400" />
+                    <h2 className="text-lg font-black tracking-tight text-white sm:text-xl">
                       Top 10 Thịnh Hành
                     </h2>
                     <p className="mt-0.5 text-xs text-zinc-500">
-                      Xếp hạng phim mới 2025–2026 có lượt đánh giá & độ quan tâm cao nhất
+                      Phim mới 2025–2026 được tìm xem & đánh giá nhiều nhất
                     </p>
                   </div>
-                  <span className="hidden text-[11px] font-bold tracking-wider text-emerald-400/80 uppercase sm:inline">
+                  <span className="hidden text-xs font-semibold text-emerald-400/80 sm:inline">
                     Vuốt ngang →
                   </span>
                 </div>
 
-                <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pt-1 pb-3">
+                <div className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pt-1 pb-3">
                   {trendingMovies.slice(0, 10).map((m, idx) => {
                     const rank = idx + 1
-                    const isTop3 = rank <= 3
+                    const digitClass =
+                      rank === 1
+                        ? 'top10-digit top10-digit-gold'
+                        : rank <= 3
+                          ? 'top10-digit top10-digit-emerald'
+                          : 'top10-digit'
                     return (
                       <button
                         key={`rank-${m.providerId}-${m.slug}`}
                         type="button"
                         onClick={() => openMovie(m)}
                         onMouseEnter={() => prefetchMovieDetail(activeProvider, m.slug)}
-                        className="group relative flex w-40 shrink-0 snap-start flex-col text-left focus:outline-none sm:w-44"
+                        className="group flex shrink-0 snap-start items-end gap-1.5 text-left focus:outline-none"
                       >
-                        <div className="card-sheen relative aspect-[2/3] w-full overflow-hidden rounded-[22px] bg-[#11161c] ring-1 ring-white/10 shadow-[0_14px_34px_rgba(0,0,0,0.85)] transition-all duration-300 group-hover:-translate-y-2 group-hover:shadow-[0_22px_44px_rgba(16,185,129,0.3)] group-hover:ring-emerald-400/70">
-                          <img
-                            src={m.posterUrl}
-                            alt={m.name}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-106"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#05070a]/85 via-transparent to-transparent" />
+                        {/* Dedicated Unclipped Giant Rank Column */}
+                        <span
+                          className={`${digitClass} w-11 shrink-0 pb-8 text-right text-[64px] font-black select-none sm:w-14 sm:text-[78px]`}
+                        >
+                          {rank}
+                        </span>
 
-                          {/* Crisp Unclipped Rank Pill (#1 Gold, #2-3 Emerald-Cyan, #4-10 Glass) */}
-                          <span
-                            className={`absolute top-2.5 left-2.5 z-10 inline-flex h-7 min-w-8 items-center justify-center rounded-xl px-2 text-xs font-black tracking-tight shadow-lg ${
-                              rank === 1
-                                ? 'bg-gradient-to-br from-amber-300 via-amber-400 to-orange-400 text-[#1c1103] shadow-[0_6px_20px_rgba(251,191,36,0.55)]'
-                                : isTop3
-                                  ? 'bg-gradient-to-br from-lime-300 via-emerald-400 to-cyan-300 text-[#04140e] shadow-[0_6px_18px_rgba(52,211,153,0.5)]'
-                                  : 'border border-white/18 bg-black/78 text-white backdrop-blur-md'
-                            }`}
-                          >
-                            #{rank}
-                          </span>
+                        {/* Crisp Frameless 2:3 Poster */}
+                        <div className="w-35 sm:w-40">
+                          <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-[#10141d] ring-1 ring-white/[0.08] shadow-[0_14px_32px_rgba(0,0,0,0.85)] transition-all duration-300 group-hover:-translate-y-1.5 group-hover:ring-emerald-400/65">
+                            <img
+                              src={m.posterUrl}
+                              alt={m.name}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover saturate-[1.06] transition duration-500 group-hover:scale-106"
+                            />
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent" />
 
-                          {m.tmdbScore && (
-                            <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-0.5 rounded-xl bg-black/78 px-2 py-1 text-[10.5px] font-black text-amber-300 ring-1 ring-amber-400/40">
-                              <Star className="h-2.5 w-2.5 fill-amber-300" />
-                              {m.tmdbScore.toFixed(1)}
-                            </span>
-                          )}
+                            {m.tmdbScore && (
+                              <span className="absolute top-2 right-2 z-10 inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300 backdrop-blur-md">
+                                <Star className="h-2.5 w-2.5 fill-amber-300" />
+                                {m.tmdbScore.toFixed(1)}
+                              </span>
+                            )}
 
-                          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between text-[10px] font-bold text-zinc-200">
-                            <span className="rounded-lg bg-black/70 px-2 py-0.5">{m.year}</span>
-                            <span className="rounded-lg bg-emerald-400/20 px-2 py-0.5 text-emerald-200">
-                              {m.quality || 'HD'}
-                            </span>
+                            <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-between text-[10px] font-bold text-zinc-200">
+                              <span>{m.year}</span>
+                              <span className="text-emerald-300">{m.quality || 'HD'}</span>
+                            </div>
                           </div>
-                        </div>
 
-                        <p className="mt-2.5 line-clamp-1 px-0.5 text-[13.5px] font-extrabold text-zinc-100 transition-colors group-hover:text-emerald-300">
-                          {m.name}
-                        </p>
-                        {m.originName && (
-                          <p className="line-clamp-1 px-0.5 text-[11.5px] text-zinc-500">
-                            {m.originName}
+                          <p className="mt-2 line-clamp-1 text-[13px] font-bold text-zinc-100 transition-colors group-hover:text-emerald-300">
+                            {m.name}
                           </p>
-                        )}
+                          <p className="line-clamp-1 text-[11px] text-zinc-500">
+                            {m.originName || m.year}
+                          </p>
+                        </div>
                       </button>
                     )
                   })}
@@ -1186,121 +1103,72 @@ export default function App() {
               </section>
             )}
 
-            {/* ĐÁNG XEM HÔM NAY — Curated Highest-Rated Modern Films (Zero Random) */}
+            {/* ĐÁNG XEM HÔM NAY — 16:9 Widescreen Cinema Backdrop Carousel (Apple TV+ Rhythm) */}
             {showHero && mustWatchMovies.length >= 3 && (
               <section className="space-y-4">
-                <div>
-                  <h2 className="inline-flex items-center gap-2.5 text-lg font-black tracking-tight text-white sm:text-xl">
-                    <span className="h-5 w-1 rounded-full bg-gradient-to-b from-emerald-300 to-teal-500 shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
-                    <Sparkles className="h-4 w-4 text-emerald-400" />
-                    Đáng xem hôm nay
-                  </h2>
-                  <p className="mt-0.5 text-xs text-zinc-500">
-                    Tuyển chọn phim điểm TMDB cao nhất (≥ 7.0★) được đánh giá xuất sắc
-                  </p>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-black tracking-tight text-white sm:text-xl">
+                      Đáng xem hôm nay
+                    </h2>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Tuyển chọn phim điểm cao nhất (TMDB ≥ 7.0★)
+                    </p>
+                  </div>
+                  <span className="hidden text-xs font-semibold text-emerald-400/80 sm:inline">
+                    Vuốt ngang →
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.35fr_1fr]">
-                  {/* Left: Editorial Featured Pick of the Day */}
-                  {(() => {
-                    const big = mustWatchMovies[0]
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => openMovie(big)}
-                        onMouseEnter={() => prefetchMovieDetail(activeProvider, big.slug)}
-                        className="card-sheen cinema-surface group relative min-h-[260px] overflow-hidden rounded-[26px] border border-emerald-400/25 text-left transition-all duration-300 hover:border-emerald-400/70 hover:shadow-[0_26px_64px_rgba(16,185,129,0.3)] lg:min-h-[380px]"
-                      >
+                <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
+                  {mustWatchMovies.slice(0, 8).map((bm, i) => (
+                    <button
+                      key={`pick-${bm.providerId}-${bm.slug}`}
+                      type="button"
+                      onClick={() => openMovie(bm)}
+                      onMouseEnter={() => prefetchMovieDetail(activeProvider, bm.slug)}
+                      className="group relative w-[290px] shrink-0 snap-start text-left focus:outline-none sm:w-[360px]"
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#10141d] ring-1 ring-white/[0.08] shadow-[0_14px_34px_rgba(0,0,0,0.8)] transition-all duration-300 group-hover:-translate-y-1 group-hover:ring-emerald-400/65">
                         <img
-                          src={big.thumbUrl || big.posterUrl}
-                          alt={big.name}
+                          src={bm.thumbUrl || bm.posterUrl}
+                          alt={bm.name}
                           loading="lazy"
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover saturate-[1.14] transition duration-700 group-hover:scale-105"
+                          className="h-full w-full object-cover saturate-[1.08] transition duration-500 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#06090f] via-[#06090f]/35 to-transparent" />
-                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                          <span className="flex h-15 w-15 items-center justify-center rounded-full bg-gradient-to-r from-lime-300 via-emerald-400 to-cyan-300 text-[#04140e] shadow-[0_0_34px_rgba(52,211,153,0.85)]">
-                            <Play className="h-6 w-6 translate-x-0.5 fill-[#04140e]" />
-                          </span>
-                        </div>
-                        <div className="absolute right-6 bottom-6 left-6 space-y-2">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-                            <span className="rounded-full bg-gradient-to-r from-lime-300 to-emerald-400 px-3 py-0.5 font-black text-[#04140e]">
-                              Điểm cao nhất
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          {i === 0 && (
+                            <span className="rounded-md bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-[#05140e]">
+                              Đề cử #1
                             </span>
-                            {big.tmdbScore && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-0.5 font-black text-[#181104]">
-                                <Star className="h-3 w-3 fill-[#181104]" />
-                                {big.tmdbScore.toFixed(1)}
-                              </span>
-                            )}
-                            {big.year && <span className="text-zinc-200">{big.year}</span>}
-                            {big.quality && (
-                              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-white">
-                                {big.quality}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="line-clamp-2 text-2xl font-black text-white transition-colors group-hover:text-emerald-300 sm:text-3xl">
-                            {big.name}
-                          </h3>
-                          {big.originName && (
-                            <p className="line-clamp-1 text-sm font-semibold text-zinc-300/80">
-                              {big.originName}
-                            </p>
+                          )}
+                          {bm.tmdbScore && (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-black/75 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300 backdrop-blur-md">
+                              <Star className="h-2.5 w-2.5 fill-amber-300" />
+                              {bm.tmdbScore.toFixed(1)}
+                            </span>
                           )}
                         </div>
-                      </button>
-                    )
-                  })()}
 
-                  {/* Right: 4 Glossy Obsidian Horizontal Curated Cards */}
-                  <div className="flex flex-col justify-between gap-3">
-                    {mustWatchMovies.slice(1, 5).map((bm, i) => (
-                      <button
-                        key={`pick-${bm.providerId}-${bm.slug}`}
-                        type="button"
-                        onClick={() => openMovie(bm)}
-                        onMouseEnter={() => prefetchMovieDetail(activeProvider, bm.slug)}
-                        className="cinema-surface group flex items-center gap-4 rounded-2xl border border-white/10 p-2.5 text-left transition-all duration-250 hover:-translate-y-0.5 hover:border-emerald-400/60 hover:shadow-[0_14px_34px_rgba(16,185,129,0.2)]"
-                      >
-                        <div className="relative h-22 w-16 shrink-0 overflow-hidden rounded-xl bg-[#151b24] ring-1 ring-white/15">
-                          <img
-                            src={bm.posterUrl}
-                            alt={bm.name}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover saturate-[1.08] transition duration-500 group-hover:scale-108"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 text-[11px] font-extrabold">
-                            {bm.tmdbScore && (
-                              <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-400/18 px-2 py-0.5 font-black text-amber-300 ring-1 ring-amber-400/30">
-                                <Star className="h-2.5 w-2.5 fill-amber-300" />
-                                {bm.tmdbScore.toFixed(1)}
-                              </span>
-                            )}
-                            {bm.year && <span className="text-zinc-300">{bm.year}</span>}
-                            <span className="text-emerald-400/80">· #0{i + 2}</span>
+                        <div className="absolute right-3 bottom-3 left-3 flex items-end justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="line-clamp-1 text-[15px] font-extrabold text-white transition-colors group-hover:text-emerald-300">
+                              {bm.name}
+                            </h3>
+                            <p className="line-clamp-1 text-[11.5px] text-zinc-300/80">
+                              {[bm.year, bm.quality, bm.originName].filter(Boolean).join(' · ')}
+                            </p>
                           </div>
-
-                          <p className="line-clamp-1 text-sm font-extrabold text-white transition-colors group-hover:text-emerald-300">
-                            {bm.name}
-                          </p>
-                          <p className="line-clamp-1 text-xs text-zinc-500">
-                            {bm.originName || bm.lang || 'Vietsub'}
-                          </p>
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition duration-250 group-hover:scale-110 group-hover:bg-emerald-400 group-hover:text-[#05140e]">
+                            <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+                          </span>
                         </div>
-
-                        <span className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-zinc-300 transition group-hover:bg-emerald-400 group-hover:text-[#06140f]">
-                          <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </section>
             )}
@@ -1466,7 +1334,7 @@ export default function App() {
                 )}
               </div>
 
-              {/* Clean Genre Pills */}
+              {/* Clean Stylized Pill Genre Strip */}
               {!debouncedQuery && (
                 <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
                   <button
@@ -1475,10 +1343,10 @@ export default function App() {
                       setSelectedGenre('')
                       setPage(1)
                     }}
-                    className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
+                    className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-all duration-250 active:scale-95 ${
                       !selectedGenre
-                        ? 'bg-emerald-400 text-[#06140f]'
-                        : 'bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white'
+                        ? 'bg-gradient-to-r from-lime-200 via-emerald-400 to-teal-300 text-[#05140e] shadow-[0_6px_18px_rgba(52,211,153,0.35)]'
+                        : 'border border-white/10 bg-white/[0.05] text-zinc-300 hover:border-emerald-400/40 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     Tất cả
@@ -1491,10 +1359,10 @@ export default function App() {
                         setSelectedGenre(g.slug === selectedGenre ? '' : g.slug)
                         setPage(1)
                       }}
-                      className={`shrink-0 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
+                      className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-all duration-250 active:scale-95 ${
                         selectedGenre === g.slug
-                          ? 'bg-emerald-400 text-[#06140f]'
-                          : 'bg-white/[0.05] text-zinc-300 hover:bg-white/12 hover:text-white'
+                          ? 'bg-gradient-to-r from-lime-200 via-emerald-400 to-teal-300 text-[#05140e] shadow-[0_6px_18px_rgba(52,211,153,0.35)]'
+                          : 'border border-white/10 bg-white/[0.05] text-zinc-300 hover:border-emerald-400/40 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {g.name}
@@ -1560,7 +1428,7 @@ export default function App() {
                       setPage((p) => Math.max(1, p - 1))
                       window.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
-                    className="inline-flex h-10 items-center gap-1 rounded-xl bg-white/[0.07] px-5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-30"
+                    className="inline-flex h-10 items-center gap-1 rounded-full bg-white/[0.07] px-5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-30"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Trước
@@ -1577,7 +1445,7 @@ export default function App() {
                       setPage((p) => Math.min(totalPages, p + 1))
                       window.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
-                    className="inline-flex h-10 items-center gap-1 rounded-xl bg-white/[0.07] px-5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-30"
+                    className="inline-flex h-10 items-center gap-1 rounded-full bg-white/[0.07] px-5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-30"
                   >
                     Sau
                     <ChevronRight className="h-4 w-4" />
@@ -1589,9 +1457,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Minimalist Cinema Footer (with clearance for left rail & mobile thumb dock) */}
-      <footer className="border-t border-white/[0.06] bg-[#040609] pb-24 lg:pb-0">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-8 lg:pr-10 lg:pl-24">
+      {/* Minimalist Cinema Footer (Symmetrical Full Width) */}
+      <footer className="relative z-10 border-t border-white/[0.06] bg-[#040609]/90 pb-24 lg:pb-0">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-8">
           <div className="space-y-2">
             <BrandLogo />
             <p className="max-w-md text-xs leading-relaxed text-zinc-500">
@@ -1630,9 +1498,9 @@ export default function App() {
         </div>
       </footer>
 
-      {/* FLOATING GLASSMORPHIC MOBILE THUMB DOCK */}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.55rem+env(safe-area-inset-bottom))] lg:hidden">
-        <div className="pointer-events-auto mx-auto grid h-15 max-w-md grid-cols-4 items-center rounded-2xl border border-emerald-400/20 bg-[#0b0f16]/94 px-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.85)] backdrop-blur-md">
+      {/* FLOATING CAPSULE GLASS MOBILE THUMB DOCK */}
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3.5 pb-[calc(0.6rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="pointer-events-auto mx-auto grid h-16 max-w-md grid-cols-4 items-center rounded-full border border-white/12 bg-[#0a0f17]/92 px-2 shadow-[0_14px_38px_rgba(0,0,0,0.82)] backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
@@ -1645,9 +1513,9 @@ export default function App() {
               goHome()
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
               !watchRoute && !debouncedQuery && !libraryOpen && !sourceDrawerOpen
-                ? 'bg-emerald-400/15 text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]'
+                ? 'bg-emerald-400/16 text-emerald-300'
                 : 'text-zinc-400'
             }`}
           >
@@ -1667,9 +1535,9 @@ export default function App() {
               setSearchOpen(true)
               window.setTimeout(() => searchInputRef.current?.focus(), 30)
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
               searchOpen || debouncedQuery
-                ? 'bg-emerald-400/15 text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]'
+                ? 'bg-emerald-400/16 text-emerald-300'
                 : 'text-zinc-400'
             }`}
           >
@@ -1687,9 +1555,9 @@ export default function App() {
               refreshLibrary()
               setLibraryOpen(true)
             }}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
               libraryOpen
-                ? 'bg-emerald-400/15 text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]'
+                ? 'bg-emerald-400/16 text-emerald-300'
                 : 'text-zinc-400'
             }`}
           >
@@ -1700,7 +1568,7 @@ export default function App() {
                 }`}
               />
               {libraryCount > 0 && (
-                <span className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 px-1 text-[9px] font-extrabold text-[#06140f] shadow-[0_0_10px_rgba(52,211,153,0.7)]">
+                <span className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-emerald-300 to-teal-300 px-1 text-[9px] font-extrabold text-[#05140e]">
                   {libraryCount}
                 </span>
               )}
@@ -1711,9 +1579,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => setSourceDrawerOpen(true)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-extrabold transition-all duration-300 active:scale-90 ${
               sourceDrawerOpen
-                ? 'bg-emerald-400/15 text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]'
+                ? 'bg-emerald-400/16 text-emerald-300'
                 : 'text-zinc-400'
             }`}
           >
@@ -1746,15 +1614,15 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="modal-enter w-full max-w-xl rounded-3xl border border-emerald-400/20 bg-[#10141c]/95 p-6 text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(16,185,129,0.12)] backdrop-blur-2xl"
+            className="modal-enter w-full max-w-xl rounded-[32px] border border-white/12 bg-[#0e131c]/95 p-6 text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
           >
             <div className="mb-4 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSearchMode('title')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   searchMode === 'title'
-                    ? 'bg-emerald-400 text-[#06140f]'
+                    ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e]'
                     : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12'
                 }`}
               >
@@ -1764,9 +1632,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchMode('person')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   searchMode === 'person'
-                    ? 'bg-emerald-400 text-[#06140f]'
+                    ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e]'
                     : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12'
                 }`}
               >

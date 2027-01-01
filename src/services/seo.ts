@@ -1,7 +1,7 @@
 export const DEFAULT_META = {
-  title: 'Omni Movive — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
+  title: 'Omni Movie — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
   description:
-    'Omni Movive — Xem phim lẻ, phim bộ, hoạt hình HD/4K Vietsub & Thuyết minh siêu mượt. Tự động dò tìm & chuyển nhanh giữa 8 nguồn phát phim, hỗ trợ tìm theo diễn viên và lưu tiến độ xem.',
+    'Omni Movie — Xem phim lẻ, phim bộ, hoạt hình HD/4K Vietsub & Thuyết minh siêu mượt. Tự động dò tìm & chuyển nhanh giữa 8 nguồn phát phim, hỗ trợ tìm theo diễn viên và lưu tiến độ xem.',
   image: '/favicon.svg',
 }
 
@@ -23,7 +23,7 @@ export function updatePageMeta(meta: {
   type?: 'website' | 'video.movie' | 'video.tv_show'
 }): void {
   if (typeof document === 'undefined') return
-  const title = meta.title ? `${meta.title} — Omni Movive` : DEFAULT_META.title
+  const title = meta.title ? `${meta.title} — Omni Movie` : DEFAULT_META.title
   const description = meta.description?.trim() || DEFAULT_META.description
   const image = meta.image || DEFAULT_META.image
   const type = meta.type || 'website'

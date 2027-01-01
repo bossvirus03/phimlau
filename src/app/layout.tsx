@@ -19,13 +19,13 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'Omni Movive — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
-    template: '%s · Omni Movive',
+    default: 'Omni Movie — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
+    template: '%s · Omni Movie',
   },
   description:
-    'Omni Movive — Xem phim lẻ, phim bộ, hoạt hình HD/4K Vietsub & Thuyết minh siêu mượt. Tích hợp Backend lọc quảng cáo HLS/Embed, tự động chuyển nhanh giữa 8 nguồn phát phim, tìm phim theo diễn viên và lưu tiến độ xem.',
+    'Omni Movie — Xem phim lẻ, phim bộ, hoạt hình HD/4K Vietsub & Thuyết minh siêu mượt. Tích hợp Backend lọc quảng cáo HLS/Embed, tự động chuyển nhanh giữa 8 nguồn phát phim, tìm phim theo diễn viên và lưu tiến độ xem.',
   keywords: [
-    'omni movive',
+    'omni movie',
     'xem phim online',
     'phim lẻ',
     'phim bộ',
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     'phim hd',
     'phim 4k',
   ],
-  authors: [{ name: 'Omni Movive' }],
+  authors: [{ name: 'Omni Movie' }],
   robots: { index: true, follow: true },
   referrer: 'no-referrer',
   manifest: '/manifest.webmanifest',
@@ -46,15 +46,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'vi_VN',
-    siteName: 'Omni Movive',
-    title: 'Omni Movive — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
+    siteName: 'Omni Movie',
+    title: 'Omni Movie — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
     description:
       'Kho phim HD/4K đa nguồn tốc độ cao, tích hợp backend chặn quảng cáo, giao diện tối giản siêu mượt.',
     images: ['/favicon.svg'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Omni Movive — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
+    title: 'Omni Movie — Xem Phim Trực Tuyến Tối Giản, Tốc Độ Cao',
     description:
       'Kho phim HD/4K đa nguồn tốc độ cao, tích hợp backend chặn quảng cáo, giao diện tối giản siêu mượt.',
     images: ['/favicon.svg'],
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Omni Movive',
+    title: 'Omni Movie',
   },
 }
 

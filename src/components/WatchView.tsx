@@ -277,7 +277,7 @@ export default function WatchView({
     if (!movie) return
     const desc =
       movie.content?.slice(0, 160) ||
-      `Xem phim ${movie.name}${movie.year ? ` (${movie.year})` : ''} ${movie.quality} ${movie.lang} tốc độ cao trên Omni Movive.`
+      `Xem phim ${movie.name}${movie.year ? ` (${movie.year})` : ''} ${movie.quality} ${movie.lang} tốc độ cao trên Omni Movie.`
     updatePageMeta({
       title: `${movie.name}${movie.year ? ` (${movie.year})` : ''}`,
       description: desc,
@@ -497,14 +497,14 @@ export default function WatchView({
           </div>
         )}
 
-        <div className="relative z-10 mx-auto max-w-[1260px] space-y-4 px-4 sm:px-8 lg:pl-24">
+        <div className="relative z-10 mx-auto max-w-[1360px] space-y-4 px-4 sm:px-8">
           {/* Compact Top Title + Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-zinc-200 transition hover:bg-white/15 hover:text-white"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-zinc-200 transition hover:bg-white/15 hover:text-white"
                 title="Quay lại"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -531,9 +531,9 @@ export default function WatchView({
               <button
                 type="button"
                 onClick={handleToggleFavorite}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition ${
                   savedFavorite
-                    ? 'bg-emerald-400 text-[#06140f]'
+                    ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e]'
                     : 'bg-white/[0.07] text-zinc-200 hover:bg-white/15'
                 }`}
               >
@@ -548,7 +548,7 @@ export default function WatchView({
               <button
                 type="button"
                 onClick={handleShare}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/15"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.07] px-4 text-xs font-semibold text-zinc-200 transition hover:bg-white/15"
               >
                 {copiedLink ? (
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -561,9 +561,9 @@ export default function WatchView({
               <button
                 type="button"
                 onClick={() => setLightsOut((v) => !v)}
-                className={`relative z-40 inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
+                className={`relative z-40 inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition ${
                   lightsOut
-                    ? 'bg-emerald-400 text-[#06140f]'
+                    ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e]'
                     : 'bg-white/[0.07] text-zinc-200 hover:bg-white/15'
                 }`}
               >
@@ -636,13 +636,13 @@ export default function WatchView({
       </div>
 
       {/* Below-Theater 2-Column Content (70% Info/Cast/Episodes · 30% Related Movies Sidebar) */}
-      <div className="mx-auto grid max-w-[1260px] grid-cols-1 gap-10 px-4 pt-8 sm:px-8 lg:grid-cols-[1fr_320px] lg:pl-24">
+      <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-10 px-4 pt-8 sm:px-8 lg:grid-cols-[1fr_320px]">
         {/* Left Main Column */}
         <div className="min-w-0 space-y-8">
           {/* Clean Horizontal Server Strip */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="no-scrollbar flex flex-1 items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <div className="no-scrollbar -my-2 flex flex-1 items-center gap-2 overflow-x-auto px-0.5 py-2 sm:flex-wrap sm:overflow-visible">
                 <span className="inline-flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-zinc-400">
                   <Server className="h-3.5 w-3.5 text-emerald-400" />
                   Server:
@@ -660,10 +660,10 @@ export default function WatchView({
                         const matching = srv.items.find((ep) => ep.slug === episodeSlug)
                         if (!matching && srv.items[0]) setEpisodeSlug(srv.items[0].slug)
                       }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all duration-200 active:scale-95 ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold transition-all duration-200 active:scale-95 ${
                         active
-                          ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-[#06140f] shadow-[0_8px_22px_rgba(52,211,153,0.38)]'
-                          : 'border border-white/[0.08] bg-white/[0.05] text-zinc-300 hover:border-emerald-400/35 hover:bg-white/10 hover:text-white'
+                          ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e]'
+                          : 'border border-white/[0.07] bg-white/[0.05] text-zinc-300 hover:border-emerald-400/35 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {isZeroAd ? (
@@ -792,9 +792,9 @@ export default function WatchView({
                       key={ep.slug}
                       type="button"
                       onClick={() => handleSelectEpisode(ep.slug)}
-                      className={`min-h-[42px] truncate rounded-xl px-2 py-2.5 text-center text-xs font-extrabold transition-all duration-200 active:scale-95 ${
+                      className={`min-h-[42px] truncate rounded-full px-3 py-2.5 text-center text-xs font-extrabold transition-all duration-200 active:scale-95 ${
                         active
-                          ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-[#06140f] shadow-[0_6px_18px_rgba(52,211,153,0.35)]'
+                          ? 'bg-gradient-to-r from-emerald-300 to-teal-300 text-[#05140e] shadow-[0_6px_18px_rgba(52,211,153,0.3)]'
                           : 'border border-white/[0.06] bg-white/[0.05] text-zinc-300 hover:border-emerald-400/35 hover:bg-white/10 hover:text-white'
                       }`}
                     >
@@ -858,7 +858,7 @@ export default function WatchView({
                       key={cat.slug}
                       type="button"
                       onClick={() => onSelectGenre(cat.slug)}
-                      className="rounded-lg bg-white/[0.06] px-3 py-1 text-xs font-semibold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#06140f]"
+                      className="rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-emerald-400 hover:text-[#05140e]"
                     >
                       {cat.name}
                     </button>

@@ -26,9 +26,9 @@
    ========================================================= */
 .emerald-aurora {
   position: relative;
-  background-color: #06090f;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 28px 28px;
+  background-color: #070a10;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 30px 30px;
 }
 
 /* Pure GPU-composited animated gradient waves (radial-gradient only, ZERO filter: blur = silky 120fps!) */
@@ -74,42 +74,67 @@
 .aurora-wave-a {
   background: radial-gradient(
     ellipse 42% 42% at 50% 50%,
-    rgba(16, 185, 129, 0.44) 0%,
-    rgba(52, 211, 153, 0.16) 36%,
-    transparent 62%
+    rgba(16, 185, 129, 0.32) 0%,
+    rgba(52, 211, 153, 0.12) 38%,
+    transparent 64%
   );
-  animation: auroraFlowA 8.5s ease-in-out infinite;
+  animation: auroraFlowA 10s ease-in-out infinite;
   will-change: transform;
 }
 
 .aurora-wave-b {
   background: radial-gradient(
     ellipse 42% 42% at 50% 50%,
-    rgba(6, 182, 212, 0.36) 0%,
-    rgba(45, 212, 191, 0.14) 38%,
-    transparent 62%
+    rgba(45, 212, 191, 0.24) 0%,
+    rgba(16, 185, 129, 0.1) 40%,
+    transparent 64%
   );
-  animation: auroraFlowB 10.5s ease-in-out infinite;
+  animation: auroraFlowB 12s ease-in-out infinite;
   will-change: transform;
 }
 
 .aurora-wave-c {
   background: radial-gradient(
     ellipse 38% 36% at 50% 50%,
-    rgba(163, 230, 53, 0.22) 0%,
-    rgba(16, 185, 129, 0.12) 40%,
-    transparent 62%
+    rgba(110, 231, 183, 0.16) 0%,
+    rgba(16, 185, 129, 0.08) 42%,
+    transparent 64%
   );
-  animation: auroraFlowC 9.5s ease-in-out infinite;
+  animation: auroraFlowC 11s ease-in-out infinite;
   will-change: transform;
 }
 
-/* Machined Obsidian Glass Surface with Specular Top Edge */
+/* Soft Velvety Obsidian Glass Surface */
 .cinema-surface {
-  background: linear-gradient(180deg, rgba(20, 27, 38, 0.92) 0%, rgba(11, 16, 24, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(18, 23, 32, 0.88) 0%, rgba(10, 13, 20, 0.94) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 18px 44px -12px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 44px -14px rgba(0, 0, 0, 0.82);
+}
+
+/* Signature Streaming Top-10 Giant Outlined Rank Typography */
+.top10-digit {
+  font-variant-numeric: tabular-nums;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  color: rgba(10, 15, 22, 0.72);
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.28);
+  transition: -webkit-text-stroke-color 0.28s ease, color 0.28s ease, transform 0.3s ease;
+}
+
+.group:hover .top10-digit {
+  -webkit-text-stroke-color: rgba(52, 211, 153, 0.9);
+  color: rgba(52, 211, 153, 0.14);
+}
+
+.top10-digit-gold {
+  -webkit-text-stroke: 2px rgba(251, 191, 36, 0.82);
+  color: rgba(251, 191, 36, 0.12);
+}
+
+.top10-digit-emerald {
+  -webkit-text-stroke: 2px rgba(52, 211, 153, 0.72);
+  color: rgba(52, 211, 153, 0.1);
 }
 
 /* =========================================================
@@ -349,7 +374,7 @@
 }
 
 .text-emerald-gradient {
-  background: linear-gradient(110deg, #bef264 0%, #34d399 48%, #22d3ee 100%);
+  background: linear-gradient(110deg, #a7f3d0 0%, #34d399 50%, #5eead4 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
