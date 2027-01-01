@@ -47,6 +47,7 @@ interface WatchViewProps {
   onSwitchMovie: (providerId: string, slug: string) => void
   onSelectGenre: (genreSlug: string) => void
   onSearchPerson: (personName: string) => void
+  onOpenAdShield?: () => void
   onLibraryChanged?: () => void
 }
 
@@ -80,6 +81,7 @@ export default function WatchView({
   onSwitchMovie,
   onSelectGenre,
   onSearchPerson,
+  onOpenAdShield,
   onLibraryChanged,
 }: WatchViewProps) {
   const [movie, setMovie] = useState<MovieDetail | null>(null)
@@ -603,6 +605,7 @@ export default function WatchView({
                   if (!matching && targetSrv.items[0]) setEpisodeSlug(targetSrv.items[0].slug)
                   setSwitchBanner(`Đã chuyển sang ${targetSrv.serverName} (HLS 0% quảng cáo)`)
                 }}
+                onOpenAdShield={onOpenAdShield}
                 onProgress={(cur, dur) => {
                   elapsedSecondsRef.current = cur
                   persistProgress(cur, dur)

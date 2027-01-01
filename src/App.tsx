@@ -665,6 +665,7 @@ export default function App() {
               goHome()
             }}
             onSearchPerson={handleSearchPerson}
+            onOpenAdShield={() => setSourceDrawerOpen(true)}
             onLibraryChanged={refreshLibrary}
           />
         </Suspense>

@@ -48,6 +48,7 @@ interface VideoPlayerProps {
   onAutoSwitchServer?: (reason: string) => void
   onManualNextServer?: () => void
   onSwitchToZeroAdHls?: () => void
+  onOpenAdShield?: () => void
   onProgress?: (currentTime: number, duration: number) => void
   onNextEpisode?: () => void
 }
@@ -84,6 +85,7 @@ export function VideoPlayer({
   onAutoSwitchServer,
   onManualNextServer,
   onSwitchToZeroAdHls,
+  onOpenAdShield,
   onProgress,
   onNextEpisode,
 }: VideoPlayerProps) {
@@ -96,12 +98,16 @@ export function VideoPlayer({
 
   const canPlayHls = Boolean(episode.m3u8Url)
   const canPlayEmbed = Boolean(episode.embedUrl)
+  const isAntiSandboxEmbed = Boolean(
+    episode.embedUrl && /(vidfast|vidsrc|vidlink|nontongo)/i.test(episode.embedUrl),
+  )
   const shouldStartInEmbed =
     !canPlayHls || (canPlayEmbed && isHlsHostKnownFailed(episode.m3u8Url))
 
   const [mode, setMode] = useState<'hls' | 'embed'>(shouldStartInEmbed ? 'embed' : 'hls')
   const [hlsAdBlock, setHlsAdBlock] = useState(true)
   const [iframeSandbox, setIframeSandbox] = useState(false)
+  const effectiveSandbox = iframeSandbox && !isAntiSandboxEmbed
   const [lowBandwidthPref, setLowBandwidthPref] = useState<LowBandwidthPref>(() =>
     getLowBandwidthPref(),
   )
@@ -722,14 +728,14 @@ export function VideoPlayer({
               </div>
             )}
             <iframe
-              key={`${episode.embedUrl}-${iframeSandbox ? 'sb' : 'open'}`}
+              key={`${episode.embedUrl}-${effectiveSandbox ? 'sb' : 'open'}`}
               src={episode.embedUrl}
               title={episode.name}
               width="100%"
               height="100%"
               style={{ width: '100%', height: '100%', border: 0 }}
               sandbox={
-                iframeSandbox
+                effectiveSandbox
                   ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
                   : undefined
               }
@@ -1130,19 +1136,33 @@ export function VideoPlayer({
             </button>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => setIframeSandbox((v) => !v)}
-                title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác (một số server có thể yêu cầu tắt)"
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                  iframeSandbox
-                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
-                    : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-                }`}
-              >
-                {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
-                <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
-              </button>
+              {!isAntiSandboxEmbed ? (
+                <button
+                  type="button"
+                  onClick={() => setIframeSandbox((v) => !v)}
+                  title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                    iframeSandbox
+                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
+                      : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
+                  <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
+                </button>
+              ) : (
+                onOpenAdShield && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdShield}
+                    title="Server này không cho phép Sandbox — dùng AdGuard DNS để chặn sạch 100% quảng cáo"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-400 hover:text-[#06140f]"
+                  >
+                    <Shield className="h-3.5 w-3.5" />
+                    <span>Chặn QC bằng DNS</span>
+                  </button>
+                )
+              )}
 
               {hasZeroAdHlsServer && onSwitchToZeroAdHls && (
                 <button
