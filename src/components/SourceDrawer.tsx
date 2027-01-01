@@ -187,7 +187,7 @@ export function SourceDrawer({
                 Lá chắn Chặn Quảng Cáo Toàn Diện
               </p>
               <p className="text-[11px] leading-relaxed text-zinc-300">
-                Mặc định chỉ dùng các server sạch (HLS `.m3u8` + Embed Sandbox của KKPhim & NguonC) để chặn 100% popup/nhảy app mà không cần cài DNS. Tắt công tắc này nếu muốn mở thêm 6 server quốc tế (VidFast/VidSrc).
+                Mặc định ưu tiên phát trước các server sạch (`0% QC`) của KKPhim & NguonC, vẫn hiển thị đủ 6 server quốc tế HD/4K (VidFast, VidLink, VidSrc...) ngay bên cạnh. Bật công tắc bên cạnh nếu bạn muốn ẩn hẳn các server quốc tế.
               </p>
             </div>
             <button

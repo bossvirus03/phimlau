@@ -114,10 +114,7 @@ export function saveDisabledEmbedIds(ids: string[]): void {
 const ZERO_AD_ONLY_KEY = 'omnimovive:zero-ad-only:v1'
 
 export function getZeroAdOnly(): boolean {
-  const saved = safeGetItem(ZERO_AD_ONLY_KEY)
-  if (saved !== null) return saved === 'true'
-  // Default ON across all devices so 100% of visible servers are zero-popup / zero-app-redirect
-  return true
+  return safeGetItem(ZERO_AD_ONLY_KEY) === 'true'
 }
 
 export function saveZeroAdOnly(enabled: boolean): void {
