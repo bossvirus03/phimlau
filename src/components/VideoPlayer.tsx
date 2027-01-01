@@ -114,7 +114,7 @@ export function VideoPlayer({
   const [backendEmbedShield, setBackendEmbedShield] = useState(false)
   const effectiveSandbox = iframeSandbox && !isAntiSandboxEmbed
   const effectiveEmbedSrc = episode.embedUrl
-    ? backendEmbedShield
+    ? backendEmbedShield && !isAntiSandboxEmbed
       ? `/api/clean-embed?url=${encodeURIComponent(episode.embedUrl)}`
       : episode.embedUrl
     : undefined

@@ -16,6 +16,20 @@ export interface EmbedSourceConfig {
 
 export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
   {
+    id: 'vidfast',
+    name: 'VidFast',
+    badge: 'HD/4K · Đề xuất',
+    description:
+      'Trình phát HD/4K mặc định, giao diện Emerald & phụ đề Việt (bật AdGuard DNS để chặn QC)',
+    buildUrl: ({ tmdbId, imdbId, isTv, season, episode }) => {
+      const id = tmdbId || imdbId
+      if (!id) return null
+      return isTv
+        ? `https://player.vidfast.vc/tv/${id}/${season}/${episode}?autoPlay=true&theme=34d399&sub=vi&nextButton=true&autoNext=true`
+        : `https://player.vidfast.vc/movie/${id}?autoPlay=true&theme=34d399&sub=vi`
+    },
+  },
+  {
     id: 'vidlink',
     name: 'VidLink',
     badge: 'HD/4K · Ít QC',
@@ -37,18 +51,6 @@ export const EXTERNAL_EMBED_SOURCES: EmbedSourceConfig[] = [
       return isTv
         ? `https://www.nontongo.win/embed/tv/${tmdbId}/${season}/${episode}`
         : `https://www.nontongo.win/embed/movie/${tmdbId}`
-    },
-  },
-  {
-    id: 'vidfast',
-    name: 'VidFast',
-    badge: 'HD/4K',
-    description: 'Tốc độ tải nhanh, hỗ trợ nhiều phụ đề (nguồn ngoài có thể hiện QC)',
-    buildUrl: ({ tmdbId, isTv, season, episode }) => {
-      if (!tmdbId) return null
-      return isTv
-        ? `https://vidfast.pro/tv/${tmdbId}/${season}/${episode}?autoPlay=true`
-        : `https://vidfast.pro/movie/${tmdbId}?autoPlay=true`
     },
   },
   {

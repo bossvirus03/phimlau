@@ -57,14 +57,17 @@ function serverIsSafeZeroPopup(server: EpisodeServer): boolean {
   return !server.isExternal
 }
 
-function orderServersZeroAdFirst(
+function orderServersVidFastFirst(
   nativeServers: EpisodeServer[],
   externalServers: EpisodeServer[],
 ): EpisodeServer[] {
-  // Always prioritize native Vietnamese servers first (HLS + sandboxed embed = 0% popups / 0% app redirects)
+  // Put VidFast #1 when available, followed immediately by native 0%-QC Vietnamese servers (HLS first), then other external servers
+  const isVidFast = (s: EpisodeServer) => s.serverName.toLowerCase().startsWith('vidfast')
+  const vidFastServers = externalServers.filter(isVidFast)
+  const otherExternal = externalServers.filter((s) => !isVidFast(s))
   const hlsFirst = nativeServers.filter((s) => s.items.some((ep) => Boolean(ep.m3u8Url)))
   const otherNative = nativeServers.filter((s) => !s.items.some((ep) => Boolean(ep.m3u8Url)))
-  return [...hlsFirst, ...otherNative, ...externalServers]
+  return [...vidFastServers, ...hlsFirst, ...otherNative, ...otherExternal]
 }
 
 function getInitials(name: string): string {
@@ -177,22 +180,20 @@ export default function WatchView({
         const external = buildExternalServers(enrichedDetail, disabledEmbedIds)
         const hasSafeNative = enrichedDetail.episodes.length > 0
         const effectiveExternal = zeroAdOnly && hasSafeNative ? [] : external
-        const combined = orderServersZeroAdFirst(enrichedDetail.episodes, effectiveExternal)
+        const combined = orderServersVidFastFirst(enrichedDetail.episodes, effectiveExternal)
         const saved = getMovieProgress(enrichedDetail.slug, enrichedDetail.providerId)
 
         let defaultServerIdx = 0
-        const firstSafeIdx = combined.findIndex(serverIsSafeZeroPopup)
-        if (firstSafeIdx >= 0) {
-          // Always default to safe native server (sandboxed / HLS = 0% popups, 0% app redirects)
-          const savedSafeIdx = saved?.serverName
-            ? combined.findIndex(
-                (s) => s.serverName === saved.serverName && serverIsSafeZeroPopup(s),
-              )
-            : -1
-          defaultServerIdx = savedSafeIdx >= 0 ? savedSafeIdx : firstSafeIdx
-        } else if (saved?.serverName) {
+        if (saved?.serverName) {
           const matchedSrvIdx = combined.findIndex((s) => s.serverName === saved.serverName)
-          defaultServerIdx = matchedSrvIdx >= 0 ? matchedSrvIdx : 0
+          if (matchedSrvIdx >= 0) {
+            defaultServerIdx = matchedSrvIdx
+          } else {
+            const vidFastIdx = combined.findIndex((s) =>
+              s.serverName.toLowerCase().startsWith('vidfast'),
+            )
+            defaultServerIdx = vidFastIdx >= 0 ? vidFastIdx : 0
+          }
         } else {
           const vidFastIdx = combined.findIndex((s) =>
             s.serverName.toLowerCase().startsWith('vidfast'),
@@ -291,7 +292,7 @@ export default function WatchView({
     const external = buildExternalServers(movie, disabledEmbedIds)
     const hasSafeNative = movie.episodes.length > 0
     const effectiveExternal = zeroAdOnly && hasSafeNative ? [] : external
-    return orderServersZeroAdFirst(movie.episodes, effectiveExternal)
+    return orderServersVidFastFirst(movie.episodes, effectiveExternal)
   }, [movie, disabledEmbedIds, zeroAdOnly])
 
   const firstZeroAdHlsIndex = useMemo(
