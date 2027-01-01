@@ -64,11 +64,11 @@ export function SourceDrawer({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="modal-enter max-h-[86svh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#14161e] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-zinc-100 shadow-2xl sm:rounded-2xl sm:p-6"
+        className="modal-enter max-h-[86svh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-emerald-400/20 bg-[#10141c]/95 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(16,185,129,0.1)] backdrop-blur-2xl sm:rounded-3xl sm:p-6"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
@@ -120,7 +120,7 @@ export function SourceDrawer({
         {showAddForm && (
           <form
             onSubmit={handleSubmit}
-            className="mt-4 space-y-2.5 rounded-2xl border border-black/[0.08] bg-[#f7f7f5] p-4"
+            className="mt-4 space-y-2.5 rounded-2xl border border-emerald-400/20 bg-[#161c26] p-4"
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
@@ -128,12 +128,12 @@ export function SourceDrawer({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Tên nguồn (VD: Mirror 1)"
-                className="rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#111113] placeholder:text-zinc-400 focus:border-[#111113] focus:outline-none"
+                className="rounded-xl border border-white/10 bg-[#0c1016] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
               />
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as ProviderType)}
-                className="rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#111113] focus:border-[#111113] focus:outline-none"
+                className="rounded-xl border border-white/10 bg-[#0c1016] px-3 py-2 text-xs text-white focus:border-emerald-400 focus:outline-none"
               >
                 <option value="kkphim">Chuẩn KKPhim / OPhim</option>
                 <option value="nguonc">Chuẩn NguonC</option>
@@ -144,20 +144,20 @@ export function SourceDrawer({
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="https://phimapi.com"
-              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#111113] placeholder:text-zinc-400 focus:border-[#111113] focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-[#0c1016] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
             />
-            {formError && <p className="text-xs font-medium text-rose-600">{formError}</p>}
+            {formError && <p className="text-xs font-medium text-rose-400">{formError}</p>}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-500 hover:text-[#111113]"
+                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#111113] px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-600"
+                className="rounded-full bg-emerald-400 px-4 py-1.5 text-xs font-extrabold text-[#06140f] hover:bg-emerald-300"
               >
                 Lưu & Kiểm tra
               </button>

@@ -116,6 +116,7 @@ export function VideoPlayer({
   const [isMuted, setIsMuted] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [pseudoFullscreen, setPseudoFullscreen] = useState(false)
   const [showControls, setShowControls] = useState(true)
   const [showSettings, setShowSettings] = useState(false)
   const [levels, setLevels] = useState<QualityLevel[]>([])
@@ -346,12 +347,48 @@ export function VideoPlayer({
     }
   }, [isPlaying, showSettings, scheduleHideControls])
 
-  // Track fullscreen state
+  // Track fullscreen state across standard, WebKit, and iOS Safari video fullscreen
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null
+    }
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement)
+      setIsFullscreen(active)
+      if (!active) {
+        try {
+          ;(screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.()
+        } catch {
+          // Ignore
+        }
+      }
+    }
     document.addEventListener('fullscreenchange', onFsChange)
-    return () => document.removeEventListener('fullscreenchange', onFsChange)
-  }, [])
+    document.addEventListener('webkitfullscreenchange', onFsChange)
+
+    const v = videoRef.current
+    const onWebkitBegin = () => setIsFullscreen(true)
+    const onWebkitEnd = () => setIsFullscreen(false)
+    v?.addEventListener('webkitbeginfullscreen', onWebkitBegin)
+    v?.addEventListener('webkitendfullscreen', onWebkitEnd)
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange)
+      document.removeEventListener('webkitfullscreenchange', onFsChange)
+      v?.removeEventListener('webkitbeginfullscreen', onWebkitBegin)
+      v?.removeEventListener('webkitendfullscreen', onWebkitEnd)
+    }
+  }, [mode])
+
+  // Escape exits CSS fallback fullscreen
+  useEffect(() => {
+    if (!pseudoFullscreen) return
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPseudoFullscreen(false)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [pseudoFullscreen])
 
   // Auto-next episode countdown
   useEffect(() => {
@@ -410,14 +447,93 @@ export function VideoPlayer({
   )
 
   const toggleFullscreen = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
-    } else {
-      el.requestFullscreen().catch(() => {})
+    const el = containerRef.current as
+      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null
+    const v = videoRef.current as
+      | (HTMLVideoElement & {
+          webkitEnterFullscreen?: () => void
+          webkitExitFullscreen?: () => void
+          webkitDisplayingFullscreen?: boolean
+        })
+      | null
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null
+      webkitExitFullscreen?: () => Promise<void> | void
     }
-  }, [])
+
+    if (pseudoFullscreen) {
+      setPseudoFullscreen(false)
+      return
+    }
+
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {})
+      } else if (doc.webkitExitFullscreen) {
+        doc.webkitExitFullscreen()
+      }
+      return
+    }
+
+    if (v?.webkitDisplayingFullscreen && v.webkitExitFullscreen) {
+      v.webkitExitFullscreen()
+      return
+    }
+
+    const tryLockLandscape = () => {
+      try {
+        const ori = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>
+        }
+        ori?.lock?.('landscape')?.catch?.(() => {})
+      } catch {
+        // Ignore on unsupported browsers
+      }
+    }
+
+    const fallbackToVideoOrCss = () => {
+      if (v && typeof v.webkitEnterFullscreen === 'function') {
+        try {
+          v.webkitEnterFullscreen()
+          return
+        } catch {
+          // Fall through to CSS fullscreen
+        }
+      }
+      setPseudoFullscreen(true)
+    }
+
+    // iOS Safari does not support Element.requestFullscreen on <div>; prefer native video fullscreen
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+    if (isIOS && v && typeof v.webkitEnterFullscreen === 'function') {
+      try {
+        v.webkitEnterFullscreen()
+        return
+      } catch {
+        // Fall through
+      }
+    }
+
+    if (el && typeof el.requestFullscreen === 'function') {
+      el.requestFullscreen()
+        .then(tryLockLandscape)
+        .catch(() => fallbackToVideoOrCss())
+      return
+    }
+
+    if (el && typeof el.webkitRequestFullscreen === 'function') {
+      try {
+        el.webkitRequestFullscreen()
+        tryLockLandscape()
+        return
+      } catch {
+        // Fall through
+      }
+    }
+
+    fallbackToVideoOrCss()
+  }, [pseudoFullscreen])
 
   const togglePiP = useCallback(() => {
     const v = videoRef.current
@@ -509,13 +625,28 @@ export function VideoPlayer({
       <div
         ref={containerRef}
         onMouseMove={scheduleHideControls}
+        onTouchStart={scheduleHideControls}
         onMouseLeave={() => isPlaying && !showSettings && setShowControls(false)}
-        className={`relative aspect-video w-full overflow-hidden rounded-none bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none sm:rounded-xl ${
+        className={`${
+          pseudoFullscreen
+            ? 'fixed inset-0 z-[100] h-dvh w-screen rounded-none'
+            : 'relative aspect-video w-full rounded-none sm:rounded-xl'
+        } overflow-hidden bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/10 select-none ${
           mode === 'hls' && !showControls && isPlaying ? 'cursor-none' : ''
         }`}
       >
         {mode === 'embed' && episode.embedUrl ? (
           <div className="absolute inset-0 h-full w-full">
+            {pseudoFullscreen && (
+              <button
+                type="button"
+                onClick={() => setPseudoFullscreen(false)}
+                className="fixed top-3 right-3 z-[110] inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/80 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:bg-emerald-400 hover:text-[#06140f]"
+              >
+                <Minimize className="h-3.5 w-3.5" />
+                Thoát toàn màn hình
+              </button>
+            )}
             {embedLoading && (
               <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#07080c]/85 backdrop-blur-sm">
                 <div className="h-9 w-9 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400" />
@@ -537,7 +668,7 @@ export function VideoPlayer({
                   : undefined
               }
               allowFullScreen
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allow="autoplay *; fullscreen *; picture-in-picture *; encrypted-media *"
               referrerPolicy="no-referrer"
               onLoad={() => {
                 clearEmbedWatchdog()
@@ -868,9 +999,13 @@ export function VideoPlayer({
                     type="button"
                     onClick={toggleFullscreen}
                     title="Toàn màn hình (F)"
-                    className="rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-2 transition hover:bg-white/10 hover:text-white"
                   >
-                    {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                    {isFullscreen || pseudoFullscreen ? (
+                      <Minimize className="h-4 w-4" />
+                    ) : (
+                      <Maximize className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -953,6 +1088,19 @@ export function VideoPlayer({
                   <span>HLS 0% QC</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:bg-white/15 hover:text-white"
+              >
+                {isFullscreen || pseudoFullscreen ? (
+                  <Minimize className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize className="h-3.5 w-3.5" />
+                )}
+                <span>Toàn màn hình</span>
+              </button>
             </>
           )}
 

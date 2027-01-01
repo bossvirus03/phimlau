@@ -33,8 +33,7 @@ export const MovieCard = memo(function MovieCard({
       ? movie.episodeCurrent
       : movie.quality
 
-  // Subtle column stagger delay (max 240ms) when cards scroll into view
-  const staggerMs = (index % 6) * 45
+  const staggerMs = (index % 6) * 35
 
   return (
     <button
@@ -44,12 +43,12 @@ export const MovieCard = memo(function MovieCard({
       onMouseEnter={handlePrefetch}
       onFocus={handlePrefetch}
       style={{ transitionDelay: visible ? `${staggerMs}ms` : '0ms' }}
-      className={`scroll-reveal group flex flex-col text-left focus:outline-none ${
+      className={`scroll-reveal group flex flex-col text-left active:scale-[0.97] focus:outline-none ${
         visible ? 'scroll-reveal-visible' : ''
       }`}
     >
-      {/* Crisp Cinema Poster with Emerald Hover Aura */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-[#14191b] shadow-[0_12px_30px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.07] transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:shadow-[0_24px_48px_-12px_rgba(16,185,129,0.28),0_18px_36px_rgba(0,0,0,0.9)] group-hover:ring-emerald-400/60">
+      {/* Pure-GPU Hover Lift + Light-Sheen Poster */}
+      <div className="card-sheen relative aspect-[2/3] w-full overflow-hidden rounded-[22px] bg-[#11161a] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08] transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:ring-emerald-400/70">
         {!imgLoaded && !imgError && <div className="skeleton-shimmer absolute inset-0" />}
 
         {!imgError && movie.posterUrl ? (
@@ -61,7 +60,7 @@ export const MovieCard = memo(function MovieCard({
             referrerPolicy="no-referrer"
             onLoad={() => setImgLoaded(true)}
             onError={() => setImgError(true)}
-            className={`h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.06] ${
+            className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-106 ${
               imgLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -71,44 +70,62 @@ export const MovieCard = memo(function MovieCard({
           </div>
         )}
 
-        {/* Hover Dim & Emerald Play Button */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-          <span className="flex h-12 w-12 scale-80 items-center justify-center rounded-full bg-emerald-400 text-[#06140f] shadow-[0_0_28px_rgba(52,211,153,0.65)] transition-transform duration-300 group-hover:scale-100">
+        {/* Bottom Cinema Vignette */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#05070a]/90 via-[#05070a]/30 to-transparent" />
+
+        {/* Hover Dim & Spring Emerald Play Orb */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+          <span className="flex h-12 w-12 scale-75 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 via-emerald-400 to-teal-400 text-[#06140f] shadow-[0_0_24px_rgba(52,211,153,0.65)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-100">
             <Play className="h-5 w-5 translate-x-0.5 fill-[#06140f]" />
           </span>
         </div>
 
-        {/* Single clean corner pill */}
+        {/* Top-Left Badge */}
         {badge && (
           <span
-            className={`absolute top-2.5 left-2.5 rounded-lg px-2 py-0.5 text-[10.5px] font-bold backdrop-blur-md ${
+            className={`absolute top-2.5 left-2.5 z-10 rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold ${
               partCount
-                ? 'bg-emerald-400 text-[#06140f]'
-                : 'bg-black/70 text-zinc-100'
+                ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-[#06140f]'
+                : 'bg-black/75 text-zinc-100 ring-1 ring-white/10'
             }`}
           >
             {badge}
           </span>
         )}
 
+        {/* Top-Right Score / Provider Pill */}
         {showProviderBadge ? (
-          <span className="absolute top-2.5 right-2.5 rounded-lg bg-emerald-400 px-1.5 py-0.5 text-[10px] font-bold text-[#06140f]">
+          <span className="absolute top-2.5 right-2.5 z-10 rounded-xl bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-[#06140f]">
             {getProviderById(movie.providerId).name}
           </span>
         ) : movie.tmdbScore ? (
-          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-0.5 rounded-lg bg-black/70 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-300 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
-            <Star className="h-2.5 w-2.5 fill-emerald-300" />
+          <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-0.5 rounded-xl bg-black/75 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 transition-colors duration-200 group-hover:bg-emerald-400 group-hover:text-[#06140f]">
+            <Star className="h-2.5 w-2.5 fill-current" />
             {movie.tmdbScore.toFixed(1)}
           </span>
         ) : null}
+
+        {/* Slide-Up Quick Meta Strip on Hover */}
+        {(movie.lang || movie.year) && (
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex translate-y-2 items-center justify-between text-[10px] font-bold text-zinc-200 opacity-0 transition-all duration-250 group-hover:translate-y-0 group-hover:opacity-100">
+            <span className="rounded-lg bg-black/75 px-2 py-0.5">
+              {movie.lang || 'Vietsub'}
+            </span>
+            {movie.year && (
+              <span className="rounded-lg bg-emerald-400/25 px-2 py-0.5 text-emerald-200">
+                {movie.year}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Clean Rounded Title & Year */}
-      <div className="mt-2.5 space-y-0.5 px-0.5">
-        <h3 className="line-clamp-1 text-[14px] font-bold text-zinc-100 transition-colors group-hover:text-emerald-300">
+      {/* Title & Subtitle */}
+      <div className="mt-3 space-y-0.5 px-1">
+        <h3 className="line-clamp-1 text-[14px] font-extrabold text-zinc-100 transition-colors duration-200 group-hover:text-emerald-300">
           {movie.name}
         </h3>
-        <p className="line-clamp-1 text-[12px] text-zinc-500">
+        <p className="line-clamp-1 text-[12px] font-medium text-zinc-500">
           {[movie.year, movie.originName].filter(Boolean).join(' · ')}
         </p>
       </div>

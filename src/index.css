@@ -9,7 +9,7 @@
   }
 
   body {
-    background-color: #0b0c10;
+    background-color: #05070a;
     color: #f4f4f6;
     overflow-x: hidden;
     overscroll-behavior-y: none;
@@ -21,18 +21,40 @@
   }
 }
 
-/* Ambient emerald cinema glow */
+/* =========================================================
+   STATIC ZERO-COST EMERALD CINEMA ATMOSPHERE
+   ========================================================= */
 .emerald-aurora {
-  background:
-    radial-gradient(ellipse 60% 35% at 20% 0%, rgba(16, 185, 129, 0.11), transparent 65%),
-    radial-gradient(ellipse 50% 30% at 85% 18%, rgba(52, 211, 153, 0.07), transparent 65%);
+  position: relative;
+  background-color: #05070a;
+  background-image:
+    radial-gradient(ellipse 65% 42% at 15% -5%, rgba(16, 185, 129, 0.16), transparent 65%),
+    radial-gradient(ellipse 48% 36% at 88% 12%, rgba(45, 212, 191, 0.1), transparent 65%),
+    radial-gradient(ellipse 55% 32% at 50% 100%, rgba(5, 150, 105, 0.09), transparent 70%);
 }
 
-/* Smooth page & view transitions */
+/* =========================================================
+   STYLIZED HOLLOW RANK TYPOGRAPHY (01 - 10)
+   ========================================================= */
+.rank-stroke {
+  -webkit-text-stroke: 2px rgba(52, 211, 153, 0.42);
+  color: transparent;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+}
+
+.group:hover .rank-stroke {
+  -webkit-text-stroke: 2px rgba(110, 231, 183, 0.95);
+  color: rgba(52, 211, 153, 0.16);
+  transform: translate3d(0, -6px, 0);
+}
+
+/* =========================================================
+   GPU-ONLY MOTION CHOREOGRAPHY (TRANSFORM + OPACITY ONLY)
+   ========================================================= */
 @keyframes screenEnter {
   0% {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translate3d(0, 12px, 0);
   }
   100% {
     opacity: 1;
@@ -41,9 +63,10 @@
 }
 
 .screen-transition {
-  animation: screenEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: screenEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Transform-free fade for WatchView so mobile cross-origin iframes stay aligned */
 @keyframes fadeOnly {
   0% {
     opacity: 0;
@@ -54,67 +77,218 @@
 }
 
 .fade-only {
-  animation: fadeOnly 0.28s ease-out backwards;
+  animation: fadeOnly 0.25s ease-out backwards;
 }
 
-@keyframes heroFade {
+@keyframes heroFadeIn {
   0% {
     opacity: 0;
-    transform: scale(1.05);
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+  }
+}
+
+@keyframes heroBackdropDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(-1.2%, -0.8%, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.02);
   }
 }
 
 .hero-fade {
-  animation: heroFade 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation:
+    heroFadeIn 0.55s ease-out both,
+    heroBackdropDrift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes heroCardFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.6deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(0.6deg);
+  }
+}
+
+.hero-card-float {
+  animation: heroCardFloat 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-card-float:hover {
+  animation-play-state: paused;
+}
+
+@keyframes heroStaggerUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-stagger-1 {
+  animation: heroStaggerUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.03s backwards;
+}
+.hero-stagger-2 {
+  animation: heroStaggerUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.09s backwards;
+}
+.hero-stagger-3 {
+  animation: heroStaggerUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+.hero-stagger-4 {
+  animation: heroStaggerUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.21s backwards;
+}
+
+@keyframes heroProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress-bar {
+  transform-origin: left;
+  animation: heroProgressFill 9s linear forwards;
+}
+
+@keyframes backdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.backdrop-enter {
+  animation: backdropFade 0.18s ease-out both;
 }
 
 @keyframes modalPop {
   0% {
     opacity: 0;
-    transform: scale(0.95) translateY(8px);
+    transform: translate3d(0, 14px, 0) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .modal-enter {
-  animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Scroll reveal motion */
+/* =========================================================
+   SILKY SCROLL REVEAL (NO BLUR, NO PERMANENT WILL-CHANGE)
+   ========================================================= */
 .scroll-reveal {
   opacity: 0;
-  transform: translateY(24px) scale(0.97);
+  transform: translate3d(0, 18px, 0);
   transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .scroll-reveal-visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translate3d(0, 0, 0);
 }
 
-/* Gentle floating motion for scroll cue */
+/* Kinetic Sheen Sweep for Primary CTA Buttons (hover-only) */
+@keyframes sheenSweep {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+  }
+}
+
+.btn-kinetic {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-kinetic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.42),
+    transparent
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+}
+
+.btn-kinetic:hover::after {
+  animation: sheenSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Card Diagonal Glass Sheen (hover-only, GPU transform) */
+.card-sheen {
+  position: relative;
+}
+
+.card-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: linear-gradient(
+    115deg,
+    transparent 26%,
+    rgba(110, 231, 183, 0.14) 48%,
+    rgba(255, 255, 255, 0.16) 52%,
+    transparent 74%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.group:hover .card-sheen::before {
+  transform: translate3d(135%, 0, 0);
+}
+
 @keyframes gentleFloat {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateY(6px);
+    transform: translate3d(0, 5px, 0);
   }
 }
 
 .animate-float-cue {
-  animation: gentleFloat 2s ease-in-out infinite;
+  animation: gentleFloat 2.2s ease-in-out infinite;
+}
+
+.text-emerald-gradient {
+  background: linear-gradient(110deg, #a7f3d0 0%, #34d399 45%, #2dd4bf 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Minimal scrollbar with emerald hover */
@@ -133,7 +307,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.65);
+  background: rgba(52, 211, 153, 0.72);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -156,10 +330,22 @@
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #14181a 25%,
-    #1c2426 50%,
-    #14181a 75%
+    #0e1318 25%,
+    #182527 50%,
+    #0e1318 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.6s infinite linear;
+  animation: shimmer 1.45s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-fade,
+  .hero-card-float,
+  .animate-float-cue {
+    animation: none !important;
+  }
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

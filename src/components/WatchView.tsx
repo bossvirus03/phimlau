@@ -475,7 +475,7 @@ export default function WatchView({
           </div>
         )}
 
-        <div className="relative z-10 mx-auto max-w-[1260px] space-y-4 px-4 sm:px-8">
+        <div className="relative z-10 mx-auto max-w-[1260px] space-y-4 px-4 sm:px-8 lg:pl-24">
           {/* Compact Top Title + Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -611,7 +611,7 @@ export default function WatchView({
       </div>
 
       {/* Below-Theater 2-Column Content (70% Info/Cast/Episodes · 30% Related Movies Sidebar) */}
-      <div className="mx-auto grid max-w-[1260px] grid-cols-1 gap-10 px-4 pt-8 sm:px-8 lg:grid-cols-[1fr_320px]">
+      <div className="mx-auto grid max-w-[1260px] grid-cols-1 gap-10 px-4 pt-8 sm:px-8 lg:grid-cols-[1fr_320px] lg:pl-24">
         {/* Left Main Column */}
         <div className="min-w-0 space-y-8">
           {/* Clean Horizontal Server Strip */}
@@ -635,10 +635,10 @@ export default function WatchView({
                         const matching = srv.items.find((ep) => ep.slug === episodeSlug)
                         if (!matching && srv.items[0]) setEpisodeSlug(srv.items[0].slug)
                       }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all duration-200 active:scale-95 ${
                         active
-                          ? 'bg-emerald-400 text-[#06140f]'
-                          : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
+                          ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-[#06140f] shadow-[0_8px_22px_rgba(52,211,153,0.38)]'
+                          : 'border border-white/[0.08] bg-white/[0.05] text-zinc-300 hover:border-emerald-400/35 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {isZeroAd ? (
@@ -767,10 +767,10 @@ export default function WatchView({
                       key={ep.slug}
                       type="button"
                       onClick={() => handleSelectEpisode(ep.slug)}
-                      className={`min-h-[42px] truncate rounded-xl px-2 py-2.5 text-center text-xs font-bold transition ${
+                      className={`min-h-[42px] truncate rounded-xl px-2 py-2.5 text-center text-xs font-extrabold transition-all duration-200 active:scale-95 ${
                         active
-                          ? 'bg-emerald-400 text-[#06140f]'
-                          : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
+                          ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-[#06140f] shadow-[0_6px_18px_rgba(52,211,153,0.35)]'
+                          : 'border border-white/[0.06] bg-white/[0.05] text-zinc-300 hover:border-emerald-400/35 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       {ep.name}
@@ -862,7 +862,7 @@ export default function WatchView({
                       onClick={() => onSearchPerson(person.name)}
                       className="group flex w-22 shrink-0 flex-col items-center text-center focus:outline-none"
                     >
-                      <div className="h-18 w-18 overflow-hidden rounded-full bg-[#181a24] ring-1 ring-white/10 transition duration-200 group-hover:scale-105 group-hover:ring-2 group-hover:ring-emerald-400">
+                      <div className="h-18 w-18 overflow-hidden rounded-full bg-[#11161c] ring-1 ring-white/12 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 group-hover:scale-110 group-hover:shadow-[0_12px_28px_rgba(52,211,153,0.35)] group-hover:ring-2 group-hover:ring-emerald-400">
                         {avatarUrl && !isBroken ? (
                           <img
                             src={avatarUrl}

@@ -1,20 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * 60fps requestAnimationFrame-throttled scroll tracker for parallax & top progress bar.
+ * Zero-rerender 60fps scroll tracker:
+ * - Updates the top progress bar directly via DOM ref (0 React re-renders while scrolling).
+ * - Only flips `scrolled` boolean when crossing the 30px threshold.
  */
 export function useScrollMotion() {
-  const [scrollY, setScrollY] = useState(0)
-  const [progress, setProgress] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
+  const progressBarRef = useRef<HTMLDivElement>(null)
+  const scrolledRef = useRef(false)
 
   useEffect(() => {
     let ticking = false
     const update = () => {
       const y = window.scrollY || 0
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight
-      const pct = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0
-      setScrollY(y)
-      setProgress(pct)
+      const nextScrolled = y > 30
+      if (nextScrolled !== scrolledRef.current) {
+        scrolledRef.current = nextScrolled
+        setScrolled(nextScrolled)
+      }
+
+      const bar = progressBarRef.current
+      if (bar) {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight
+        const pct = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0
+        bar.style.transform = `scaleX(${pct})`
+      }
       ticking = false
     }
 
@@ -34,11 +45,11 @@ export function useScrollMotion() {
     }
   }, [])
 
-  return { scrollY, progress }
+  return { scrolled, progressBarRef }
 }
 
 /**
- * IntersectionObserver hook that reveals elements smoothly as the user scrolls past them.
+ * Lightweight IntersectionObserver hook for silky GPU-only scroll reveals.
  */
 export function useInViewReveal<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -63,7 +74,7 @@ export function useInViewReveal<T extends HTMLElement>() {
           }
         }
       },
-      { rootMargin: '0px 0px -30px 0px', threshold: 0.06 },
+      { rootMargin: '40px 0px -10px 0px', threshold: 0.01 },
     )
 
     observer.observe(el)

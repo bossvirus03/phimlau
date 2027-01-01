@@ -39,11 +39,11 @@ export function LibraryDrawer({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="modal-enter flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#14161e] pb-[env(safe-area-inset-bottom)] text-zinc-100 shadow-2xl sm:rounded-2xl"
+        className="modal-enter flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-emerald-400/20 bg-[#10141c]/95 pb-[env(safe-area-inset-bottom)] text-zinc-100 shadow-[0_28px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(16,185,129,0.1)] backdrop-blur-2xl sm:rounded-3xl"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20 sm:hidden" />
         {/* Header */}
