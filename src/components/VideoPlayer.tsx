@@ -1,3 +1,5 @@
+'use client'
+
 import Hls from 'hls.js'
 import {
   FastForward,
@@ -107,7 +109,15 @@ export function VideoPlayer({
   const [mode, setMode] = useState<'hls' | 'embed'>(shouldStartInEmbed ? 'embed' : 'hls')
   const [hlsAdBlock, setHlsAdBlock] = useState(true)
   const [iframeSandbox, setIframeSandbox] = useState(false)
+  const [backendEmbedShield, setBackendEmbedShield] = useState<boolean>(
+    () => !isAntiSandboxEmbed,
+  )
   const effectiveSandbox = iframeSandbox && !isAntiSandboxEmbed
+  const effectiveEmbedSrc = episode.embedUrl
+    ? backendEmbedShield
+      ? `/api/clean-embed?url=${encodeURIComponent(episode.embedUrl)}`
+      : episode.embedUrl
+    : undefined
   const [lowBandwidthPref, setLowBandwidthPref] = useState<LowBandwidthPref>(() =>
     getLowBandwidthPref(),
   )
@@ -166,6 +176,9 @@ export function VideoPlayer({
     const skipHls =
       !episode.m3u8Url || (Boolean(episode.embedUrl) && isHlsHostKnownFailed(episode.m3u8Url))
     setMode(skipHls ? 'embed' : 'hls')
+    setBackendEmbedShield(
+      !(episode.embedUrl && /(vidfast|vidsrc|vidlink|nontongo)/i.test(episode.embedUrl)),
+    )
   }, [episode.slug, episode.m3u8Url, episode.embedUrl])
 
   // Sync weak-network detection when user switches WiFi / 4G / 3G or toggles preference
@@ -279,7 +292,11 @@ export function VideoPlayer({
         }
       }, startupTimeoutMs)
 
-      hls.loadSource(episode.m3u8Url)
+      const hlsSourceUrl = hlsAdBlock
+        ? `/api/m3u8?url=${encodeURIComponent(episode.m3u8Url)}`
+        : episode.m3u8Url
+
+      hls.loadSource(hlsSourceUrl)
       hls.attachMedia(video)
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
@@ -367,9 +384,11 @@ export function VideoPlayer({
       }
     }
 
-    // Native HLS (Safari / iOS)
+    // Native HLS (Safari / iOS) — also routed through our Next.js /api/m3u8 server-side ad stripper!
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = episode.m3u8Url
+      video.src = hlsAdBlock
+        ? `/api/m3u8?url=${encodeURIComponent(episode.m3u8Url)}`
+        : episode.m3u8Url
       const onMeta = () => {
         applyInitialSeek()
         video.play().catch(() => setIsBuffering(false))
@@ -728,8 +747,8 @@ export function VideoPlayer({
               </div>
             )}
             <iframe
-              key={`${episode.embedUrl}-${effectiveSandbox ? 'sb' : 'open'}`}
-              src={episode.embedUrl}
+              key={`${effectiveEmbedSrc}-${effectiveSandbox ? 'sb' : 'open'}`}
+              src={effectiveEmbedSrc}
               title={episode.name}
               width="100%"
               height="100%"
@@ -1137,19 +1156,35 @@ export function VideoPlayer({
           ) : (
             <>
               {!isAntiSandboxEmbed ? (
-                <button
-                  type="button"
-                  onClick={() => setIframeSandbox((v) => !v)}
-                  title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác"
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                    iframeSandbox
-                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
-                      : 'bg-white/[0.06] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
-                  <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setBackendEmbedShield((v) => !v)}
+                    title="Lọc bỏ script quảng cáo & popup trên Next.js Backend trước khi tải trình phát"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
+                      backendEmbedShield
+                        ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
+                        : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <Shield className="h-3.5 w-3.5" />
+                    <span>{backendEmbedShield ? 'Lọc QC Backend: Bật' : 'Lọc QC Backend: Tắt'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIframeSandbox((v) => !v)}
+                    title="Chặn quảng cáo tự mở tab hoặc chuyển sang app khác"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                      iframeSandbox
+                        ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
+                        : 'bg-white/[0.06] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {iframeSandbox ? <Shield className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
+                    <span>{iframeSandbox ? 'Chặn mở app: Bật' : 'Chặn mở app: Tắt'}</span>
+                  </button>
+                </>
               ) : (
                 onOpenAdShield && (
                   <button

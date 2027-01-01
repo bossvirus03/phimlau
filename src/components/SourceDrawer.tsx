@@ -1,3 +1,5 @@
+'use client'
+
 import { Check, Copy, Globe, Plus, RefreshCw, ShieldCheck, Trash2, Wifi, WifiOff, X, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { EXTERNAL_EMBED_SOURCES } from '../services/embedSources'

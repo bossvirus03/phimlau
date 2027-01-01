@@ -7,6 +7,15 @@ const PREFERRED_PROVIDER_KEY = 'phimlau:preferred-provider:v1'
 const DISABLED_EMBEDS_KEY = 'phimlau:disabled-embeds:v1'
 const MAX_HISTORY = 36
 
+function safeGetItem(key: string): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 function safeJsonParse<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback
   try {
@@ -17,7 +26,7 @@ function safeJsonParse<T>(raw: string | null, fallback: T): T {
 }
 
 export function getWatchHistory(): WatchProgress[] {
-  const list = safeJsonParse<WatchProgress[]>(localStorage.getItem(HISTORY_KEY), [])
+  const list = safeJsonParse<WatchProgress[]>(safeGetItem(HISTORY_KEY), [])
   return list.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
@@ -63,7 +72,7 @@ export function clearWatchHistory(): void {
 }
 
 export function getCustomProviders(): ProviderConfig[] {
-  return safeJsonParse<ProviderConfig[]>(localStorage.getItem(CUSTOM_PROVIDERS_KEY), [])
+  return safeJsonParse<ProviderConfig[]>(safeGetItem(CUSTOM_PROVIDERS_KEY), [])
 }
 
 export function saveCustomProviders(providers: ProviderConfig[]): void {
@@ -75,11 +84,7 @@ export function saveCustomProviders(providers: ProviderConfig[]): void {
 }
 
 export function getPreferredProviderId(): string | null {
-  try {
-    return localStorage.getItem(PREFERRED_PROVIDER_KEY)
-  } catch {
-    return null
-  }
+  return safeGetItem(PREFERRED_PROVIDER_KEY)
 }
 
 export function savePreferredProviderId(id: string | null): void {
@@ -95,7 +100,7 @@ export function savePreferredProviderId(id: string | null): void {
 }
 
 export function getDisabledEmbedIds(): string[] {
-  return safeJsonParse<string[]>(localStorage.getItem(DISABLED_EMBEDS_KEY), [])
+  return safeJsonParse<string[]>(safeGetItem(DISABLED_EMBEDS_KEY), [])
 }
 
 export function saveDisabledEmbedIds(ids: string[]): void {
@@ -109,12 +114,7 @@ export function saveDisabledEmbedIds(ids: string[]): void {
 const ZERO_AD_ONLY_KEY = 'omnimovive:zero-ad-only:v1'
 
 export function getZeroAdOnly(): boolean {
-  try {
-    const val = localStorage.getItem(ZERO_AD_ONLY_KEY)
-    return val === 'true'
-  } catch {
-    return false
-  }
+  return safeGetItem(ZERO_AD_ONLY_KEY) === 'true'
 }
 
 export function saveZeroAdOnly(enabled: boolean): void {
@@ -126,7 +126,7 @@ export function saveZeroAdOnly(enabled: boolean): void {
 }
 
 export function getFavorites(): FavoriteMovie[] {
-  const list = safeJsonParse<FavoriteMovie[]>(localStorage.getItem(FAVORITES_KEY), [])
+  const list = safeJsonParse<FavoriteMovie[]>(safeGetItem(FAVORITES_KEY), [])
   return list.sort((a, b) => b.addedAt - a.addedAt)
 }
 

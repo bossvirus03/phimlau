@@ -1,3 +1,5 @@
+'use client'
+
 import {
   Bookmark,
   BookmarkCheck,
@@ -31,6 +33,7 @@ import { searchMoviesByPerson, type PersonSearchResult } from './services/actorS
 import { updatePageMeta } from './services/seo'
 import {
   DEFAULT_GENRES,
+  BUILTIN_PROVIDERS,
   fetchGenres,
   fetchMovieList,
   getAllProviders,
@@ -110,6 +113,7 @@ function getRememberedSlugProvider(slug: string): string | null {
 }
 
 function parseHash(fallbackProviderId = 'kkphim'): WatchRoute | null {
+  if (typeof window === 'undefined') return null
   const hash = window.location.hash
 
   // Clean URL format without exposing provider: #/phim/<slug>
@@ -136,21 +140,17 @@ function parseHash(fallbackProviderId = 'kkphim'): WatchRoute | null {
 }
 
 export default function App() {
-  const [providers, setProviders] = useState<ProviderConfig[]>(() => getAllProviders())
-  const [activeProviderId, setActiveProviderId] = useState<string>(
-    () => getPreferredProviderId() || getAllProviders()[0].id,
-  )
+  const [providers, setProviders] = useState<ProviderConfig[]>(() => BUILTIN_PROVIDERS)
+  const [activeProviderId, setActiveProviderId] = useState<string>(BUILTIN_PROVIDERS[0].id)
   const [healthMap, setHealthMap] = useState<Record<string, ProviderHealth>>({})
   const [isProbing, setIsProbing] = useState(false)
   const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
-  const [disabledEmbedIds, setDisabledEmbedIds] = useState<string[]>(() => getDisabledEmbedIds())
-  const [zeroAdOnly, setZeroAdOnly] = useState<boolean>(() => getZeroAdOnly())
+  const [disabledEmbedIds, setDisabledEmbedIds] = useState<string[]>([])
+  const [zeroAdOnly, setZeroAdOnly] = useState<boolean>(false)
   const { scrolled, progressBarRef } = useScrollMotion()
 
-  const [watchRoute, setWatchRoute] = useState<WatchRoute | null>(() =>
-    parseHash(getPreferredProviderId() || getAllProviders()[0].id),
-  )
+  const [watchRoute, setWatchRoute] = useState<WatchRoute | null>(null)
 
   const [category, setCategory] = useState<CategoryKey>('moi-cap-nhat')
   const [selectedGenre, setSelectedGenre] = useState<string>('')
@@ -170,12 +170,53 @@ export default function App() {
   const [personResult, setPersonResult] = useState<PersonSearchResult | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  const [history, setHistory] = useState<WatchProgress[]>(() => getWatchHistory())
-  const [favorites, setFavorites] = useState<FavoriteMovie[]>(() => getFavorites())
+  const [history, setHistory] = useState<WatchProgress[]>([])
+  const [favorites, setFavorites] = useState<FavoriteMovie[]>([])
 
   const refreshLibrary = useCallback(() => {
     setHistory(getWatchHistory())
     setFavorites(getFavorites())
+  }, [])
+
+  // Hydrate client-only state (localStorage + URL hash) after mount to prevent SSR hydration mismatch
+  useEffect(() => {
+    const allProvs = getAllProviders()
+    const prefId = getPreferredProviderId() || allProvs[0].id
+    setProviders(allProvs)
+    setActiveProviderId(prefId)
+    setDisabledEmbedIds(getDisabledEmbedIds())
+    setZeroAdOnly(getZeroAdOnly())
+    setHistory(getWatchHistory())
+    setFavorites(getFavorites())
+    setWatchRoute(parseHash(prefId))
+  }, [])
+
+  // Install global popup & mobile app-redirect blocker on client mount
+  useEffect(() => {
+    const blockedSchemes =
+      /^(intent|market|itms-apps|itms-appss|shopee|lazada|tiktok|snssdk|fb|tg|whatsapp|tel|sms):/i
+    const nativeOpen = window.open.bind(window)
+    window.open = ((url?: string | URL, target?: string, features?: string) => {
+      const href = typeof url === 'string' ? url : url?.toString() ?? ''
+      if (!href || href.startsWith(window.location.origin) || href.startsWith('#')) {
+        return nativeOpen(url, target, features)
+      }
+      return null
+    }) as typeof window.open
+
+    const onClick = (e: MouseEvent) => {
+      const anchor = (e.target as HTMLElement | null)?.closest?.('a')
+      if (!anchor) return
+      const href = anchor.getAttribute('href') ?? ''
+      if (blockedSchemes.test(href)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    document.addEventListener('click', onClick, true)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+    }
   }, [])
 
   const activeProvider = useMemo(

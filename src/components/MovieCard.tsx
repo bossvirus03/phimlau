@@ -1,3 +1,5 @@
+'use client'
+
 import { Play, Star } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useInViewReveal } from '../hooks/useScrollMotion'

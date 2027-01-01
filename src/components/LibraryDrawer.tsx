@@ -1,3 +1,5 @@
+'use client'
+
 import { Bookmark, Clock, Play, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FavoriteMovie, WatchProgress } from '../types/movie'
